@@ -296,9 +296,11 @@ class Gate:
         new_attention = orjson.loads(agent_response.choices[0].message.content)
 
         if not isinstance(new_attention, dict):
+            print(f"{new_attention} is not a dictionary object.")
             return False
 
         if not isinstance(new_attention["x"], int or float) and not isinstance(new_attention["y"], int or float):
+            print(f"{new_attention["x"]} and {new_attention["y"]} must be int or float.")
             return False
 
         xy: Coordinates = Coordinates(x=new_attention["x"], y=new_attention["y"])
@@ -316,6 +318,7 @@ class Gate:
         '''
 
         if not isinstance(xy, Coordinates):
+            print(f"{xy} is not a Coordinate object.")
             return False
 
         current_anchor: DecayedAttention | None = self.attention.get_current_attention()
@@ -362,7 +365,8 @@ class Gate:
             time_delta_seconds = current_time - last_timestamp
             decay_factor = 0
     
-            if (time_delta_seconds < current_time): 
+            if (time_delta_seconds < current_time):
+                print("Elapsed time does not warrant exponential decay yet.") 
                 return False
             elif (time_delta_seconds > current_time): 
                 decay_factor = np.exp(-decay_rate * time_delta_seconds)
