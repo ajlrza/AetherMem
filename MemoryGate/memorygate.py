@@ -231,7 +231,7 @@ class Gate:
     schema: dict[str, any]
     time: float
 
-    __slots__ = ['attention', 'attention_count', 'dict_memory', 'schema', 'time']
+    __slots__ = ['attention', 'dict_memory', 'attention_count', 'time', 'schema']
      
     def __init__(self):
         
@@ -239,7 +239,7 @@ class Gate:
         self.dict_memory: dict[str, DictSpace] = {}
         self.attention_count = 0
         self.time = 0.0
-        self.format = {
+        self.schema = {
             "type": "json_schema",
             "json_schema": {
                 "name": "attention_update",
