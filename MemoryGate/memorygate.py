@@ -1,5 +1,6 @@
-import time, typing, math, orjson
+import time, math, orjson, math
 import numpy as np
+from typing import Literal, Any
 from contextlib import contextmanager
 from collections.abc import Generator
 from MemoryGate.oai_template import ChatCompletion
@@ -13,7 +14,7 @@ class Coordinates():
 @dataclass(slots=True)
 class DecayedAttention():
     attention_focus: np.ndarray
-    decay_rate: typing.Literal[5,15]
+    decay_rate: Literal[5,15]
 
 @dataclass(slots=True)
 class DictSpace():
@@ -36,7 +37,7 @@ def attention_adder(
     memory_space: np.ndarray, 
     coordinates: Coordinates | list[float], 
     attention: str
-    ) -> Generator[tuple[typing.Literal["x"], typing.Literal["y"]], None, None]:
+    ) -> Generator[tuple[Literal["x"], Literal["y"]], None, None]:
 
     if (len(memory_dict.items()) > 1000):
         return memory_space
@@ -271,7 +272,7 @@ class Gate:
             }
         }
 
-    def attach(self, deep_memory: bool = False) -> None | CurrentMemoryAnchor | CurrentMemorySpace:
+    def attach(self, deep_memory: bool = False) -> None | Literal[False] |CurrentMemoryAnchor | CurrentMemorySpace:
 
         self.time: float = time.time()
 
@@ -292,18 +293,48 @@ class Gate:
             The LLM has a system prompt that must determine on its own whether
             to focus on its current response, by outputting a schematic response
         '''
-
+ 
         new_attention = orjson.loads(agent_response.choices[0].message.content)
 
         if not isinstance(new_attention, dict):
             print(f"{new_attention} is not a dictionary object.")
             return False
 
-        if not isinstance(new_attention["x"], int or float) and not isinstance(new_attention["y"], int or float):
-            print(f"{new_attention["x"]} and {new_attention["y"]} must be int or float.")
+        x: Any = new_attention["x"]
+        y: Any = new_attention["y"]
+
+        try:
+            float(x)
+            float(y)
+
+            is_x_nan: bool = math.isnan(float(x))
+            is_y_nan: bool = math.isnan(float(y))
+
+            is_x_inf: bool = math.isinf(float(x))
+            is_y_inf: bool = math.isinf(float(y))
+
+            x_bad = is_x_nan or is_x_inf
+            y_bad = is_y_nan or is_y_inf
+
+            # Classic truth table
+            bad_val = y if not x_bad and y_bad else (x if not y_bad and x_bad else ((x,y) if x_bad and y_bad else None))
+
+            if (bad_val):
+                print(f"Invalid coordinate: {bad_val}")
+                return False
+
+        except Exception as e:
+            print(f"Invalid coordinate: {e}")
             return False
 
-        xy: Coordinates = Coordinates(x=new_attention["x"], y=new_attention["y"])
+        if (("e" in x or "E" in x) or ("e" in y or "E" in y)):
+
+            exp_val = x if ("e" in x or "E" in x) else y
+
+            print(f"Exponential floating point value: {exp_val}")
+            return False
+
+        xy: Coordinates = Coordinates(x=x, y=y)
 
         if (new_attention["attention"] == False):
             return
@@ -357,7 +388,7 @@ class Gate:
 
         return
 
-    def decay_compute(self, current_attention_decay: float, last_timestamp: float, decay_rate: typing.Literal[5, 15]) -> typing.Any | float:
+    def decay_compute(self, current_attention_decay: float, last_timestamp: float, decay_rate: Literal[5, 15]) -> Any | float:
             """
             Applies exponential decay to the working memory based on elapsed time.
             """
