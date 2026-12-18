@@ -18,8 +18,40 @@ class DecayedAttention():
 
 @dataclass(slots=True)
 class DictSpace():
-    context_importance: int
-    context_relevance: int
+    """Represents attention and scoring metrics mapped to coordinate points.
+
+    Attributes:
+        context_importance: Singular coordinate, or multiple coordinates under one x/y point.
+        context_relevance: Singular coordinate, or multiple coordinates under one x/y point.
+        attention: The string message as attention anchor, singular or multiple under one x/y point.
+        score: Relevance score computation, singular or multiple  under one x/y point
+
+    Examples:
+        Single coordinate entry:
+
+        >>> space_single = {
+        ...     "1,2": DictSpace(
+        ...         context_importance=1,
+        ...         context_relevance=2,
+        ...         attention="Test",
+        ...         score=100,
+        ...     )
+        ... }
+
+        Grouped coordinates under a single point:
+
+        >>> space_grouped = {
+        ...     "1": DictSpace(
+        ...         context_importance=1,
+        ...         context_relevance=[2, 3, 4],
+        ...         attention=["Attention 1", "Attention 2", "Attention 3"],
+        ...         score=[100, 95, 80],
+        ...     )
+        ... }
+    """
+
+    context_importance: int | list[int]
+    context_relevance: int | list[int] 
     attention: str
     score: int
 
@@ -37,16 +69,16 @@ def attention_adder(
     memory_space: np.ndarray, 
     coordinates: Coordinates | list[float], 
     attention: str
-    ) -> Generator[tuple[Literal["x"], Literal["y"]], None, None]:
+    ) -> Generator[Coordinates | dict | None, None, None]:
 
     if (len(memory_dict.items()) > 1000):
-        return memory_space
+        yield memory_space
 
     x = coordinates.x if isinstance(coordinates, Coordinates) else coordinates[0] if isinstance(coordinates, list) else None
     y = coordinates.y if isinstance(coordinates, Coordinates) else coordinates[1] if isinstance(coordinates, list) else None
 
     if (x is None and y is None):
-        return memory_space
+        yield None
     elif (x is None or y is None):
         x = 0 if x is None else x
         y = 0 if y is None else y
@@ -54,7 +86,7 @@ def attention_adder(
     x_row = int(x)
     y_col = int(y)
 
-    yield (x_row, y_col)
+    yield Coordinates(x=x_row, y=y_col)
 
     if (x > 1000 or y > 1000 & len(memory_dict.items()) < 1000):
 
@@ -90,6 +122,8 @@ class Space:
     def compute_attention(self, coordinates: Coordinates) -> Coordinates:
 
         if (len(self.working_memory.items()) == 0 or (coordinates.x == 0 and coordinates.y == 0)):
+            return coordinates
+        elif (coordinates.x == 0 and coordinates.y == 0):
             return coordinates
 
         # We compute based on their X - context importance, and Y - context relevance, 
@@ -134,8 +168,9 @@ class Space:
         ) as coordinates:
 
             current_space = self.memory_space
+            current_memory = self.working_memory
 
-            if (len(current_space[coordinates.x]) != 0 and coordinates.x and type(current_space["context importance"][coordinates.x]) != dict):
+            if (len(current_memory["context importance"][coordinates.x]) != dict):
 
                 # We extract the xy that had this spot first before expanding to dictionary
                 # and inserting new y coordinates under the same x coordinates
@@ -272,7 +307,7 @@ class Gate:
             }
         }
 
-    def attach(self, deep_memory: bool = False) -> None | Literal[False] |CurrentMemoryAnchor | CurrentMemorySpace:
+    def attach(self, deep_memory: bool = False) -> None | Literal[False] | CurrentMemoryAnchor | CurrentMemorySpace:
 
         self.time: float = time.time()
 
@@ -336,6 +371,11 @@ class Gate:
             return False
 
         xy: Coordinates = Coordinates(x=x, y=y)
+
+        if (isinstance(xy, Coordinates)):
+            print("X and Y coordinates has been structured into dataclass.")
+        else:
+            print("X and Y coordinates is not structured into dataclass.")
 
         if (new_attention["attention"] == False):
             return
