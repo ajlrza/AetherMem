@@ -14,11 +14,12 @@ class Coordinates():
 @dataclass(slots=True)
 class DecayedAttention():
     attention_focus: np.ndarray
-    decay_rate: Literal[5,15]
+    decay_rate: int
 
 @dataclass(slots=True)
-class DictSpace():
-    """Represents attention and scoring metrics mapped to coordinate points.
+class Mem():
+    """
+    Core data structure of MemoryGate.
 
     Attributes:
         context_importance: Singular coordinate, or multiple coordinates under one x/y point.
@@ -29,23 +30,21 @@ class DictSpace():
     Examples:
         Single coordinate entry:
 
-        >>> space_single = {
-        ...     "1,2": DictSpace(
-        ...         context_importance=1,
-        ...         context_relevance=2,
-        ...         attention="Test",
-        ...         score=100,
-        ...     )
+        >>> DictSpace(
+        ...      context_importance=1,
+        ...      context_relevance=2,
+        ...      attention="Test",
+        ...      score=100,
+        ...    )
         ... }
 
         Grouped coordinates under a single point:
 
-        >>> space_grouped = {
-        ...     "1": DictSpace(
-        ...         context_importance=1,
-        ...         context_relevance=[2, 3, 4],
-        ...         attention=["Attention 1", "Attention 2", "Attention 3"],
-        ...         score=[100, 95, 80],
+        >>> DictSpace(
+        ...       context_importance=1,
+        ...       context_relevance=[2, 3, 4],
+        ...       attention=["Attention 1", "Attention 2", "Attention 3"],
+        ...       score=[100, 95, 80],
         ...     )
         ... }
     """
@@ -56,208 +55,80 @@ class DictSpace():
     score: int
 
 @dataclass(slots=True)
-class CurrentMemorySpace():
-    current_memory_space: dict[str, DictSpace] = field(default_factory=dict)
+class CurrentMem():
 
-@dataclass(slots=True)
-class CurrentMemoryAnchor():
-    current_memory_space_anchor: DictSpace
+    """
+        The memory gate anchor that uses MemoryGate's core mem dataclass.
+        It is the internal short-term memory of the agent
 
-@contextmanager
-def attention_adder(
-    memory_dict: dict[str, DictSpace], 
-    memory_space: np.ndarray, 
-    coordinates: Coordinates | list[float], 
-    attention: str
-    ) -> Generator[Coordinates | dict | None, None, None]:
+        Attributes:
+            current_memory_space: A dictionary-based structure for coordinate mapping of mem data.
 
-    if (len(memory_dict.items()) > 1000):
-        yield memory_space
+    Examples:
+        Single coordinate entry:
 
-    x = coordinates.x if isinstance(coordinates, Coordinates) else coordinates[0] if isinstance(coordinates, list) else None
-    y = coordinates.y if isinstance(coordinates, Coordinates) else coordinates[1] if isinstance(coordinates, list) else None
+        >>> {
+        ...    "1,2": DictSpace(
+        ...       context_importance=1,
+        ...       context_relevance=2,
+        ...       attention="Test",
+        ...       score=100,
+        ...    )
+        ... }
 
-    if (x is None and y is None):
-        yield None
-    elif (x is None or y is None):
-        x = 0 if x is None else x
-        y = 0 if y is None else y
+        Grouped coordinates under a single point:
 
-    x_row = int(x)
-    y_col = int(y)
+        >>> {
+        ...     "1": DictSpace(
+        ...         context_importance=1,
+        ...         context_relevance=[2, 3, 4],
+        ...         attention=["Attention 1", "Attention 2", "Attention 3"],
+        ...         score=[100, 95, 80],
+        ...     )
+        ... }
 
-    yield Coordinates(x=x_row, y=y_col)
 
-    if (x > 1000 or y > 1000 & len(memory_dict.items()) < 1000):
+    """
 
-        last_coordinates = list(memory_dict.keys())[-1]
-        last_memory_index: int = 0
+    current_memory_space: dict[str[tuple[float, float] | float], Mem] = field(default_factory=dict)
 
-        if (last_coordinates[0]) == "-":
-            last_memory_index = int(last_coordinates[1])
-        else:
-            last_memory_index = int(list(memory_dict.keys())[-1][0])
 
-        x_row = last_memory_index + 1
+### Mem & CurrentMem are synonymous in documentation for better understanding, refer to them at the same time.
 
-    memory_space['context importance'][x_row] = x_row
-    memory_space['context relevance'][x_row] = y_col
-    memory_space['score'][x_row] = 100
-    memory_space['attention'][x_row] = attention
+# -------------------------------------
 
-dt = np.dtype([('context importance', 'i4'), ('context relevance', 'i4'), ('score', 'f8'), ('attention', 'U10')])
+SCHEMA = {
+    "type": "json_schema",
+    "json_schema": {
+        "name": "attention_update",
+        "description": "Attention to the user's message, its context relevance and importance and based on previous attention.",
+        "strict": True,
+        "schema": {
+            "type": "object",
+            "properties": {
+                "output": {
+                    "type": "string",
+                    "description": "Response to user."
+                },
+                "attention": {
+                    "type": "boolean",
+                    "description": "True or False only. Do not capitalize as True/False if outputting raw JSON. Focus on this output or not = context"
+                }, 
+                "x": {
+                    "type": "number",
+                    "description": "context importance coordinate. Must be a plain decimal number between 0.00 and 1.00 (e.g., 0.55) and within 0-50. Do not use scientific notation, NaN, or text. X coordinate -> Memory Space"
+                },
+                "y": {
+                    "type": "number",
+                    "description":  "context relevance coordinate. Must be a plain decimal number between 0.00 and 1.00 (e.g., 0.55) and within 0-50. Do not use scientific notation, NaN, or text. Y coordinate -> Memory Space"
+                },
+            },
+            "required": ["output", "attention", "x", "y"],
+            "additionalProperties": False,
+        }
+    }
+}
 
-class Space:
-    working_memory: dict[str, DictSpace]
-    memory_space: np.ndarray
-    decay: DecayedAttention
-
-    __slots__ = ['working_memory', 'memory_space', 'decay']
-
-    def __init__(self):
-        self.working_memory: dict[str, DictSpace] = {}
-        self.memory_space = np.zeros((1000, 4), dtype=dt)
-        self.decay = DecayedAttention(attention_focus=None, decay_rate=5)
-
-    def compute_attention(self, coordinates: Coordinates) -> Coordinates:
-
-        if (len(self.working_memory.items()) == 0 or (coordinates.x == 0 and coordinates.y == 0)):
-            return coordinates
-        elif (coordinates.x == 0 and coordinates.y == 0):
-            return coordinates
-
-        # We compute based on their X - context importance, and Y - context relevance, 
-        # so we assume context importance has a relationship with context relevance
-        
-        dot = np.dot([coordinates.x, coordinates.y], [self.memory_space[0,0]['context importance'], self.memory_space[0,0]['context relevance']])
-        
-        magnitude_importance = math.sqrt((coordinates.x ** 2) + (coordinates.y ** 2))
-        magnitude_relevance = math.sqrt((self.memory_space[0,0]['context importance'] ** 2) + (self.memory_space[0,0]['context relevance'] ** 2))
-        
-        similarity = dot / (magnitude_importance * magnitude_relevance)
-
-        distance = ((coordinates.x - self.memory_space[0][0]['context importance'])) + ((coordinates.y - self.memory_space[0,0]['context relevance']))
-        attention_equation = similarity * distance
-
-        if (attention_equation == 0 or attention_equation == 1 or np.isnan(attention_equation)):
-            
-            return coordinates
-
-        elif (attention_equation > 1):
-
-            return Coordinates(
-                x=coordinates.x - self.memory_space[0,0]['context importance'],
-                y=coordinates.y - self.memory_space[0,0]['context relevance']
-                )
-
-        elif (attention_equation < 1):
-            
-            return Coordinates(
-                x=coordinates.x - self.memory_space[0,0]['context importance'] - distance,
-                y=coordinates.y - self.memory_space[0,0]['context relevance'] - distance
-            )
-
-    def add_memory(self, attention: str, coordinates: Coordinates) -> None | bool:
-        xy: Coordinates = self.compute_attention(coordinates)
-
-        with attention_adder(
-            memory_dict=self.working_memory, 
-            memory_space=self.memory_space, 
-            coordinates=xy, 
-            attention=attention
-        ) as coordinates:
-
-            current_space = self.memory_space
-            current_memory = self.working_memory
-
-            if (len(current_memory["context importance"][coordinates.x]) != dict):
-
-                # We extract the xy that had this spot first before expanding to dictionary
-                # and inserting new y coordinates under the same x coordinates
-                before_dict_x = current_space["context importance"][coordinates.x]
-                before_dict_y = current_space["context importance"][coordinates.x]
-
-                current_space["context importance"][before_dict_x] = {f"{before_dict_y}": current_space["context importance"][before_dict_x]}
-                current_space["context relevance"][before_dict_x] = {f"{before_dict_y}": current_space["context relevance"][before_dict_x]}
-                current_space["score"][before_dict_x] = {f"{before_dict_y}": current_space["score"][before_dict_x]}
-                current_space["attention"][before_dict_x] = {f"{before_dict_y}": current_space["attention"][before_dict_x]}
-
-            if (len(current_space)[coordinates.x] != 0 and coordinates.x):
-
-                current_space["context importance"][coordinates.x] = {f"{coordinates.y}": current_space["context importance"][coordinates.x]}
-                current_space["context relevance"][coordinates.x] = {f"{coordinates.y}": current_space["context relevance"][coordinates.x]}
-                current_space["score"][coordinates.x] = {f"{coordinates.y}": current_space["score"][coordinates.x]}
-                current_space["attention"][coordinates.x] = {f"{coordinates.y}": current_space["attention"][coordinates.x]}
-
-            self.memory_space = current_space
-
-        if (f"{xy.x},{xy.y}" not in self.working_memory.keys()):
-
-            self.working_memory[f"{xy.x},{xy.y}"] = DictSpace(
-                context_importance=xy.x,
-                context_relevance=xy.y,
-                attention=attention,
-                score=100
-            )
-
-        self.working_memory[f"{xy.x},{xy.y}"].attention = attention
-
-    def decay_current(self, decayed_attention_score: float) -> None:
-
-        self.memory_space['score'][0] = decayed_attention_score
-        self.working_memory[list(self.working_memory.keys())[0]].score = decayed_attention_score
-
-        return
-
-    def new_short_term_memory(self, attention) -> None:
-
-        # check if any attention embeddings are at most 5 coordinates away, we could keep them.
-        # 5 - not too relevant, still a little bit of context and relevance
-
-        match = (self.memory_space[0,0]['context importance'] > self.memory_space['context importance']) & (self.memory_space[0,0]['context relevance'] > self.memory_space['context relevance'])
-
-        matching_mems_embeds = np.where(match)[0]
-        new_memory_space = np.zeros((1000, 4), dtype=dt)
-
-        new_memory_space[matching_mems_embeds] = self.memory_space[matching_mems_embeds]
-
-        self.memory_space = new_memory_space
-
-        self.memory_space = attention_adder(
-            memory_dict=self.working_memory,
-            memory_space=self.memory_space, 
-            coordinates=[0,0], 
-            attention=attention
-        )
-        
-        self.working_memory.clear()
-
-    def get_current_attention(self) -> DecayedAttention | None:
-
-        """Returns the current attention anchor and its decay rate.
-
-        The decay rate is higher (15.0) if working memory exceeds 4 items,
-        otherwise it defaults to 5.0.
-        """
-
-        if (len(self.working_memory.items()) == 0):
-           return None
-        
-        self.decay.attention_focus= self.memory_space[0]
-
-        if len(self.working_memory.items()) > 4:
-            self.decay.decay_rate = 15.0
-            return self.decay
-            
-        return self.decay
-
-    def get_memory_space_dict(self) -> dict[str, DictSpace]:
-        
-        return self.working_memory
-
-    def get_memory_space(self) -> np.ndarray:
-
-        return self.memory_space
 
 class Gate:
 
@@ -275,37 +146,6 @@ class Gate:
         self.dict_memory: dict[str, DictSpace] = {}
         self.attention_count = 0
         self.time = 0.0
-        self.schema = {
-            "type": "json_schema",
-            "json_schema": {
-                "name": "attention_update",
-                "description": "Attention to the user's message, its context relevance and importance and based on previous attention.",
-                "strict": True,
-                "schema": {
-                    "type": "object",
-                    "properties": {
-                        "output": {
-                            "type": "string",
-                            "description": "Response to user."
-                        },
-                        "attention": {
-                            "type": "boolean",
-                            "description": "True or False only. Do not capitalize as True/False if outputting raw JSON. Focus on this output or not = context"
-                        }, 
-                        "x": {
-                            "type": "number",
-                            "description": "context importance coordinate. Must be a plain decimal number between 0.00 and 1.00 (e.g., 0.55) and within 0-50. Do not use scientific notation, NaN, or text. X coordinate -> Memory Space"
-                        },
-                        "y": {
-                            "type": "number",
-                            "description":  "context relevance coordinate. Must be a plain decimal number between 0.00 and 1.00 (e.g., 0.55) and within 0-50. Do not use scientific notation, NaN, or text. Y coordinate -> Memory Space"
-                        },
-                    },
-                    "required": ["output", "attention", "x", "y"],
-                    "additionalProperties": False,
-                }
-            }
-        }
 
     def attach(self, deep_memory: bool = False) -> None | Literal[False] | CurrentMemoryAnchor | CurrentMemorySpace:
 
