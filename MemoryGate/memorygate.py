@@ -316,7 +316,7 @@ class Gate:
             x_bad = is_x_nan or is_x_inf
             y_bad = is_y_nan or is_y_inf
 
-            # Classic truth table
+            # Truth table
             bad_val = y if not x_bad and y_bad else (x if not y_bad and x_bad else ((x,y) if x_bad and y_bad else None))
 
             if (bad_val):
@@ -327,9 +327,10 @@ class Gate:
             print(f"Invalid coordinate: {e}")
             return False
 
-        if (("e" in x or "E" in x) or ("e" in y or "E" in y)):
 
-            exp_val = x if ("e" in x or "E" in x) else y
+        if (("e" in str(x) or "E" in str(x)) or ("e" in str(x) or "E" in str(x))):
+
+            exp_val = x if ("e" in str(x) or "E" in str(x)) else y
 
             print(f"Exponential floating point value: {exp_val}")
             return False
