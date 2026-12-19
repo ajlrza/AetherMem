@@ -22,36 +22,25 @@ class Mem():
     Core data structure of MemoryGate.
 
     Attributes:
-        context_importance: Singular coordinate, or multiple coordinates under one x/y point.
-        context_relevance: Singular coordinate, or multiple coordinates under one x/y point.
-        attention: The string message as attention anchor, singular or multiple under one x/y point.
-        score: Relevance score computation, singular or multiple  under one x/y point
+        context_importance: x point, dictates how important the focused attention is
+        context_relevance: y point, dictates how relevant the focused attention is
+        focused_attention: The string message as attention
+        score: Relevance score computation
 
     Examples:
-        Single coordinate entry:
 
         >>> DictSpace(
         ...      context_importance=1,
         ...      context_relevance=2,
-        ...      attention="Test",
+        ...      focused_attention="Test",
         ...      score=100,
         ...    )
-        ... }
-
-        Grouped coordinates under a single point:
-
-        >>> DictSpace(
-        ...       context_importance=1,
-        ...       context_relevance=[2, 3, 4],
-        ...       attention=["Attention 1", "Attention 2", "Attention 3"],
-        ...       score=[100, 95, 80],
-        ...     )
         ... }
     """
 
     context_importance: int | list[int]
     context_relevance: int | list[int] 
-    attention: str
+    focused_attention: str
     score: int
 
 """
@@ -62,7 +51,6 @@ Attributes:
 current_memory_space: A dictionary-based structure for coordinate mapping of mem data.
 
 Examples:
-Single coordinate entry:
 
 >>> {
 ...    "1,2": DictSpace(
@@ -71,17 +59,6 @@ Single coordinate entry:
 ...       attention="Test",
 ...       score=100,
 ...    )
-... }
-
-Grouped coordinates under a single point:
-
->>> {
-...     "1": DictSpace(
-...         context_importance=1,
-...         context_relevance=[2, 3, 4],
-...         attention=["Attention 1", "Attention 2", "Attention 3"],
-...         score=[100, 95, 80],
-...     )
 ... }
 
 
@@ -125,22 +102,24 @@ SCHEMA = {
 
 def compute_attention(current_mem: dict[ str[tuple[float, float] | float], Mem], coordinates: Coordinates) -> Coordinates:
 
-    if (len(current_mem.items()) == 0 or (coordinates.x == 0 and coordinates.y == 0)):
+    anchor = list(current_mem.values())[0]
+
+    if (len(current_mem.items()) == 0):
         return coordinates
-    elif (coordinates.x == 0 and coordinates.y == 0):
+    elif (coordinates.x == coordinates.y):
         return coordinates
 
     # We compute based on their X - context importance, and Y - context relevance, 
     # so we assume context importance has a relationship with context relevance
     
-    dot = np.dot([coordinates.x, coordinates.y], [memory_space[0,0]['context importance'], memory_space[0,0]['context relevance']])
+    dot = coordinates.x * anchor['context importance'] + coordinates.y * anchor['context relevance']
     
     magnitude_importance = math.sqrt((coordinates.x ** 2) + (coordinates.y ** 2))
-    magnitude_relevance = math.sqrt((self.memory_space[0,0]['context importance'] ** 2) + (self.memory_space[0,0]['context relevance'] ** 2))
+    magnitude_relevance = math.sqrt((anchor['context importance'] ** 2) + (anchor['context relevance'] ** 2))
     
     similarity = dot / (magnitude_importance * magnitude_relevance)
 
-    distance = ((coordinates.x - self.memory_space[0][0]['context importance'])) + ((coordinates.y - self.memory_space[0,0]['context relevance']))
+    distance = ((coordinates.x - anchor['context importance'])) + ((coordinates.y - anchor['context relevance']))
     attention_equation = similarity * distance
 
     if (attention_equation == 0 or attention_equation == 1 or np.isnan(attention_equation)):
@@ -150,15 +129,15 @@ def compute_attention(current_mem: dict[ str[tuple[float, float] | float], Mem],
     elif (attention_equation > 1):
 
         return Coordinates(
-            x=coordinates.x - self.memory_space[0,0]['context importance'],
-            y=coordinates.y - self.memory_space[0,0]['context relevance']
+            x=coordinates.x - anchor['context importance'],
+            y=coordinates.y - anchor['context relevance']
             )
 
     elif (attention_equation < 1):
         
         return Coordinates(
-            x=coordinates.x - self.memory_space[0,0]['context importance'] - distance,
-            y=coordinates.y - self.memory_space[0,0]['context relevance'] - distance
+            x=coordinates.x - anchor['context importance'] - distance,
+            y=coordinates.y - anchor['context relevance'] - distance
         )
 
 def decay_compute(self, current_attention_decay: float, last_timestamp: float, decay_rate: Literal[5, 15]) -> Any | float:
@@ -183,7 +162,7 @@ def decay_compute(self, current_attention_decay: float, last_timestamp: float, d
 
 class Gate:
 
-    CurrentMem: dict[ str[tuple[float, float] | float], Mem] = field(default_factory=dict)
+    current_mem: dict[ str[tuple[float, float] | float], Mem] = field(default_factory=dict)
     attention_count: int
     time: float
 
@@ -191,11 +170,11 @@ class Gate:
      
     def __init__(self):
         
-        self.CurrentMem = {}
+        self.current_mem = {}
         self.attention_count = 0
         self.time = 0.0
 
-    def attach(self, deep_memory: bool = False) -> None | Literal[False] | CurrentMem:
+    def attach(self, deep_memory: bool = False) -> None | Literal[False] | dict[ str[tuple[float, float] | float], Mem]:
 
         self.time: float = time.time()
 
@@ -281,15 +260,24 @@ class Gate:
             print(f"{xy} is not a Coordinate object.")
             return False
 
-        current_anchor: DecayedAttention | None = list(self.CurrentMem.items())[0]
+        anchor: list = None
 
-        if (current_anchor == None):
-            self.attention.add_memory(attention, xy)
-            return
+        try:
+            anchor = list(self.current_mem.values())[0]
+        except Exception as e:
+            print(e)
+
+        if (anchor == None):
+            self.current_mem[f"{xy.x},{xy.y}"] = Mem(
+                context_importance=xy.x,
+                context_relevance=xy.y,
+                focused_attention=attention,
+                score=100
+            )
 
         decay = False
 
-        if (current_anchor.attention_focus['score'][0] > 40):
+        if (anchor > 40):
             decay = True
 
         current_attention_decay: float | None = self.decay_compute(current_anchor.attention_focus['score'][0], self.time, current_anchor.decay_rate) if decay else None
