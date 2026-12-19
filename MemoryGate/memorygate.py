@@ -115,8 +115,8 @@ def compute_attention(current_mem: dict[ str[tuple[float, float] | float], Mem],
     
     similarity = dot / (magnitude_importance * magnitude_relevance)
 
-    distance = ((coordinates.x - anchor['context importance'])) + ((coordinates.y - anchor['context relevance']))
-    attention_equation = similarity * distance
+    difference = ((coordinates.x - anchor['context importance'])) + ((coordinates.y - anchor['context relevance']))
+    attention_equation = similarity * difference
 
     if (attention_equation == 0 or attention_equation == 1 or np.isnan(attention_equation)):
         
@@ -132,11 +132,11 @@ def compute_attention(current_mem: dict[ str[tuple[float, float] | float], Mem],
     elif (attention_equation < 1):
         
         return Coordinates(
-            x=coordinates.x - anchor['context importance'] - distance,
-            y=coordinates.y - anchor['context relevance'] - distance
+            x=coordinates.x - anchor['context importance'] - difference,
+            y=coordinates.y - anchor['context relevance'] - difference
         )
 
-def decay_compute(self, current_attention_decay: float, last_timestamp: float, decay_rate: Literal[5, 15]) -> Any | float:
+def decay_compute(self, current_attention_decay: float, last_timestamp: float, decay_rate: Literal[5, 15]) -> Literal[False] | float:
         """
         Applies exponential decay to the working memory based on elapsed time.
         """
@@ -170,21 +170,21 @@ class Gate:
         self.attention_count = 0
         self.time = 0.0
 
-    def attach(self, deep_memory: bool = False) -> None | Literal[False] | dict[ str[tuple[float, float] | float], Mem]:
+    def attach(self, deep_memory: bool = False) -> None | Literal[False] | dict[str[tuple[float, float]], Mem]:
 
         self.time: float = time.time()
 
-        if (len(self.CurrentMem.items()) == 0):
+        if (len(self.current_mem.items()) == 0):
             # If none, gate object should skip adding it to the API schema.
             return None
 
         if (deep_memory):
-            return self.CurrentMem
+            return self.current_mem
 
         # Return the first row in the 2D array via dictionary,
         # first row is the attention anchor for the current session
 
-        return list(self.CurrentMem.items())[0]
+        return list(self.current_mem.items())[0]
 
     def process(self, agent_response: ChatCompletion) -> None | bool:
         '''
@@ -256,10 +256,10 @@ class Gate:
             print(f"{xy} is not a Coordinate object.")
             return False
 
-        anchor: list = None
+        anchor: dict[str[tuple[float, float]], Mem] = None
 
         try:
-            anchor = list(self.current_mem.values())[0]
+            anchor = list(self.current_mem.items())[0]
         except Exception as e:
             print(e)
 
@@ -271,19 +271,16 @@ class Gate:
                 score=100
             )
 
-        decay = False
+        apply_decay_on_anchor = False
 
-        if (anchor > 40):
+        if (anchor["score"] > 40):
             decay = True
 
         current_attention_decay: float | None = decay_compute(anchor['score'], self.time, anchor['']) if decay else None
 
         if (not isinstance(current_attention_decay, float)):
-            self.attention.add_memory(attention, xy)
+            self.current_mem(attention, xy)
             return
-
-        self.attention.decay_current(current_attention_decay)
-        self.attention.add_memory(attention, xy)
 
         if (f"{xy.x},{xy.y}" not in self.current_mem.keys()):
 
@@ -296,7 +293,7 @@ class Gate:
 
         self.current_mem[f"{xy.x},{xy.y}"].context_importance = xy.x
         self.current_mem[f"{xy.x},{xy.y}"].context_relevance = xy.y
-        self.current_mem[f"{xy.x},{xy.y}"].attention = attention
+        self.current_mem[f"{xy.x},{xy.y}"].focused_attention = attention
         self.attention_count += 1
 
         return
