@@ -86,7 +86,6 @@ Grouped coordinates under a single point:
 
 
 """
-CurrentMem: dict[str[tuple[float, float] | float], Mem] = field(default_factory=dict)
 
 ### Mem & CurrentMem are synonymous in documentation for better understanding, refer to them at the same time.
 
@@ -122,11 +121,69 @@ SCHEMA = {
     }
 }
 
-# -------------------------------------
+# -----------------------------------------------------------------------------------------------------------------------------
+
+def compute_attention(current_mem: dict[ str[tuple[float, float] | float], Mem], coordinates: Coordinates) -> Coordinates:
+
+    if (len(current_mem.items()) == 0 or (coordinates.x == 0 and coordinates.y == 0)):
+        return coordinates
+    elif (coordinates.x == 0 and coordinates.y == 0):
+        return coordinates
+
+    # We compute based on their X - context importance, and Y - context relevance, 
+    # so we assume context importance has a relationship with context relevance
+    
+    dot = np.dot([coordinates.x, coordinates.y], [memory_space[0,0]['context importance'], memory_space[0,0]['context relevance']])
+    
+    magnitude_importance = math.sqrt((coordinates.x ** 2) + (coordinates.y ** 2))
+    magnitude_relevance = math.sqrt((self.memory_space[0,0]['context importance'] ** 2) + (self.memory_space[0,0]['context relevance'] ** 2))
+    
+    similarity = dot / (magnitude_importance * magnitude_relevance)
+
+    distance = ((coordinates.x - self.memory_space[0][0]['context importance'])) + ((coordinates.y - self.memory_space[0,0]['context relevance']))
+    attention_equation = similarity * distance
+
+    if (attention_equation == 0 or attention_equation == 1 or np.isnan(attention_equation)):
+        
+        return coordinates
+
+    elif (attention_equation > 1):
+
+        return Coordinates(
+            x=coordinates.x - self.memory_space[0,0]['context importance'],
+            y=coordinates.y - self.memory_space[0,0]['context relevance']
+            )
+
+    elif (attention_equation < 1):
+        
+        return Coordinates(
+            x=coordinates.x - self.memory_space[0,0]['context importance'] - distance,
+            y=coordinates.y - self.memory_space[0,0]['context relevance'] - distance
+        )
+
+def decay_compute(self, current_attention_decay: float, last_timestamp: float, decay_rate: Literal[5, 15]) -> Any | float:
+        """
+        Applies exponential decay to the working memory based on elapsed time.
+        """
+        current_time = time.time()
+        time_delta_seconds = current_time - last_timestamp
+        decay_factor = 0
+
+        if (time_delta_seconds < current_time):
+            print("Elapsed time does not warrant exponential decay yet.") 
+            return False
+        elif (time_delta_seconds > current_time): 
+            decay_factor = np.exp(-decay_rate * time_delta_seconds)
+
+        decayed_current_attention = current_attention_decay * decay_factor
+        
+        return decayed_current_attention
+
+# -----------------------------------------------------------------------------------------------------------------------------
 
 class Gate:
 
-    attention: Space
+    CurrentMem: dict[ str[tuple[float, float] | float], Mem] = field(default_factory=dict)
     attention_count: int
     time: float
 
@@ -134,25 +191,25 @@ class Gate:
      
     def __init__(self):
         
-        self.attention = Space()
+        self.CurrentMem = {}
         self.attention_count = 0
         self.time = 0.0
 
-    def attach(self, deep_memory: bool = False) -> None | Literal[False] | CurrentMemorySpace:
+    def attach(self, deep_memory: bool = False) -> None | Literal[False] | CurrentMem:
 
         self.time: float = time.time()
 
-        if (len(self.dict_memory.items()) == 0):
+        if (len(self.CurrentMem.items()) == 0):
             # If none, gate object should skip adding it to the API schema.
             return None
 
         if (deep_memory):
-            return CurrentMemorySpace(current_memory_space = self.dict_memory)
+            return self.CurrentMem
 
         # Return the first row in the 2D array via dictionary,
         # first row is the attention anchor for the current session
 
-        return CurrentMemoryAnchor(current_memory_space_anchor = list(self.dict_memory.items())[0])
+        return list(self.CurrentMem.items())[0]
 
     def process(self, agent_response: ChatCompletion) -> None | bool:
         '''
@@ -224,7 +281,7 @@ class Gate:
             print(f"{xy} is not a Coordinate object.")
             return False
 
-        current_anchor: DecayedAttention | None = self.attention.get_current_attention()
+        current_anchor: DecayedAttention | None = list(self.CurrentMem.items())[0]
 
         if (current_anchor == None):
             self.attention.add_memory(attention, xy)
@@ -259,21 +316,3 @@ class Gate:
         self.attention_count += 1
 
         return
-
-    def decay_compute(self, current_attention_decay: float, last_timestamp: float, decay_rate: Literal[5, 15]) -> Any | float:
-            """
-            Applies exponential decay to the working memory based on elapsed time.
-            """
-            current_time = time.time()
-            time_delta_seconds = current_time - last_timestamp
-            decay_factor = 0
-    
-            if (time_delta_seconds < current_time):
-                print("Elapsed time does not warrant exponential decay yet.") 
-                return False
-            elif (time_delta_seconds > current_time): 
-                decay_factor = np.exp(-decay_rate * time_delta_seconds)
-    
-            decayed_current_attention = current_attention_decay * decay_factor
-            
-            return decayed_current_attention

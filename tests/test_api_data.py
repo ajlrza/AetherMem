@@ -32,7 +32,6 @@ def test_coords_format_add_dataclass(coords: Coords, empty_mem: np.ndarray) -> b
 def test_attn_space_properties(attnspace_obj: AttentionSpace):
 
     assert isinstance(attnspace_obj.working_memory, dict) == True
-    assert isinstance(attnspace_obj.memory_space, np.ndarray) == True
     assert isinstance(attnspace_obj.decay) == DecayedAttn
     assert isinstance(attnspace_obj.decay.DecayRate) == int
 
