@@ -1,11 +1,11 @@
-# MemoryGate
-A lightweight memory layer for roleplay chat agents. A gate filters what’s worth keeping from each turn, and a bounded working memory decays old items and builds a short context for the roleplay LLM, so prompts don’t grow with the conversation and establish realism with real-life conversation attention & working memory
+# AetherMem
+A lightweight memory layer for roleplay chat agents. AetherMem filters what’s worth keeping from each turn, and a bounded working memory decays old items and builds a short context for the roleplay LLM, so prompts don’t grow with the conversation and establish realism with real-life conversation attention & working memory
 
 <img width="1024" height="687" alt="image" src="https://github.com/user-attachments/assets/549408e4-c3cf-4d58-9cfa-42337d1860a4" />
 
-# MemoryGate: Dev Workflow Guide
+# AetherMem: Dev Workflow Guide
 
-MemoryGate uses a two-way data structure system: a dictionary and a numpy array. The dictionary serves as the interface for
+AetherMem uses a two-way data structure system: a dictionary and a numpy array. The dictionary serves as the interface for
 non-computational operations, whereas the numpy array serves as the ground truth and computational operations. 
 
 You must use the ```.attach()``` method from ```Gate``` class to feed the current memory attention anchor to the LLM model of your chatbot.
@@ -13,12 +13,12 @@ The Gate itself houses the "short-term memory" and feeds this onto the short-ter
 
 ## Prerequisites
 
-Before using MemoryGate, ensure your environment meets the following requirements at [requirements.txt](https://github.com/ajlrza/MemoryGate/pyproject.toml)
+Before using AetherMem, ensure your environment meets the following requirements at [requirements.txt](https://github.com/ajlrza/AetherMem/pyproject.toml)
 If prerequisites are not yet installed or are outdated, follow the steps below
 
 ## Installation
 
-You can install the `MemoryGate` package directly from the Git repository using pip.
+You can install the `AetherMem` package directly from the Git repository using pip.
 
 ```bash
 pip install git+https://github.com/ajlrza/MemoryGate.git
@@ -28,14 +28,13 @@ pip install git+https://github.com/ajlrza/MemoryGate.git
 pip install -r requirements.txt
 ```
 
-# MemoryGate Example Usage
-
+# AetherMem Example Usage
 
 > Assuming an openAI chat template
 
 ```python
 
-from MemoryGate import memorygate
+from AetherMem import mem
 
 mem_gate = memorygate.Gate()
 
@@ -91,9 +90,9 @@ None
 ```
 
 > [!NOTE]
-> **MemoryGate Usage:** MemoryGate offers the Gate class and can be used wherever, as long as ```.attach()``` is called and added within the chatbot's and are not coming from the user itself. Meaning, ```.attach()``` must be glued onto the LLM layer of your software, rather than onto the user's since this could cause an intention mismatch for MemoryGate use-case.
+> **AetherMem Usage:** AetherMem offers the Gate class and can be used wherever, as long as ```.attach()``` is called and added within the chatbot's and are not coming from the user itself. Meaning, ```.attach()``` must be glued onto the LLM layer of your software, rather than onto the user's since this could cause an intention mismatch for AetherMem use-case.
 
-# Core Premise of MemoryGate
+# Core Premise of AetherMem
 
 MemoryGate uses a concept called "attention anchor", this is for the short-term memory realism.
 It is always the first row for structural purposes and as the center in space.
@@ -108,9 +107,19 @@ easier data access, while memory space serves as the geometric truth.
 The roleplay agent stores your text inputs in the memory space, and therefore
 labelling it as attention.
 
-# Example 2D Numpy Memory Space
+# Example Working Memory 
 
-| Row (`x_row`) | `context importance` | `context relevance` | `score` | `attention` |
-| :--- | :--- | :--- | :--- | :--- |
-| `0` | `1` | `2` | `90.0` | `'User likes coffee'` |
-| `1` | `3` | `4` | `75.0` | `'Roleplay in a cafe'` |
+```json
+  {
+    "context importance": 1,
+    "context relevance": 2,
+    "score": 90.0,
+    "attention": "User likes coffee"
+  },
+  {
+    "context importance": 3,
+    "context relevance": 4,
+    "score": 75.0,
+    "attention": "Roleplay in a cafe"
+  }
+```
