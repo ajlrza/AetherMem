@@ -54,48 +54,41 @@ class Mem():
     attention: str
     score: int
 
-@dataclass(slots=True)
-class CurrentMem():
+"""
+The memory gate anchor that uses MemoryGate's core mem dataclass.
+It is the internal short-term memory of the agent
 
-    """
-        The memory gate anchor that uses MemoryGate's core mem dataclass.
-        It is the internal short-term memory of the agent
+Attributes:
+current_memory_space: A dictionary-based structure for coordinate mapping of mem data.
 
-        Attributes:
-            current_memory_space: A dictionary-based structure for coordinate mapping of mem data.
+Examples:
+Single coordinate entry:
 
-    Examples:
-        Single coordinate entry:
+>>> {
+...    "1,2": DictSpace(
+...       context_importance=1,
+...       context_relevance=2,
+...       attention="Test",
+...       score=100,
+...    )
+... }
 
-        >>> {
-        ...    "1,2": DictSpace(
-        ...       context_importance=1,
-        ...       context_relevance=2,
-        ...       attention="Test",
-        ...       score=100,
-        ...    )
-        ... }
+Grouped coordinates under a single point:
 
-        Grouped coordinates under a single point:
-
-        >>> {
-        ...     "1": DictSpace(
-        ...         context_importance=1,
-        ...         context_relevance=[2, 3, 4],
-        ...         attention=["Attention 1", "Attention 2", "Attention 3"],
-        ...         score=[100, 95, 80],
-        ...     )
-        ... }
+>>> {
+...     "1": DictSpace(
+...         context_importance=1,
+...         context_relevance=[2, 3, 4],
+...         attention=["Attention 1", "Attention 2", "Attention 3"],
+...         score=[100, 95, 80],
+...     )
+... }
 
 
-    """
-
-    current_memory_space: dict[str[tuple[float, float] | float], Mem] = field(default_factory=dict)
-
+"""
+CurrentMem: dict[str[tuple[float, float] | float], Mem] = field(default_factory=dict)
 
 ### Mem & CurrentMem are synonymous in documentation for better understanding, refer to them at the same time.
-
-# -------------------------------------
 
 SCHEMA = {
     "type": "json_schema",
@@ -129,25 +122,23 @@ SCHEMA = {
     }
 }
 
+# -------------------------------------
 
 class Gate:
 
     attention: Space
     attention_count: int
-    dict_memory: dict[str, DictSpace]
-    schema: dict[str, any]
     time: float
 
-    __slots__ = ['attention', 'dict_memory', 'attention_count', 'time', 'schema']
+    __slots__ = ['attention', 'dict_memory', 'attention_count', 'time',]
      
     def __init__(self):
         
         self.attention = Space()
-        self.dict_memory: dict[str, DictSpace] = {}
         self.attention_count = 0
         self.time = 0.0
 
-    def attach(self, deep_memory: bool = False) -> None | Literal[False] | CurrentMemoryAnchor | CurrentMemorySpace:
+    def attach(self, deep_memory: bool = False) -> None | Literal[False] | CurrentMemorySpace:
 
         self.time: float = time.time()
 
