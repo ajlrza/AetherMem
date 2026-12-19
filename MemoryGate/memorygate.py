@@ -11,10 +11,6 @@ class Coordinates():
     x: int
     y: int
 
-@dataclass(slots=True)
-class DecayedAttention():
-    attention_focus: np.ndarray
-    decay_rate: int
 
 @dataclass(slots=True)
 class Mem():
@@ -280,7 +276,7 @@ class Gate:
         if (anchor > 40):
             decay = True
 
-        current_attention_decay: float | None = self.decay_compute(current_anchor.attention_focus['score'][0], self.time, current_anchor.decay_rate) if decay else None
+        current_attention_decay: float | None = decay_compute(anchor['score'], self.time, anchor['']) if decay else None
 
         if (not isinstance(current_attention_decay, float)):
             self.attention.add_memory(attention, xy)
@@ -289,18 +285,18 @@ class Gate:
         self.attention.decay_current(current_attention_decay)
         self.attention.add_memory(attention, xy)
 
-        if (f"{xy.x},{xy.y}" not in self.dict_memory.keys()):
+        if (f"{xy.x},{xy.y}" not in self.current_mem.keys()):
 
-            self.dict_memory[f"{xy.x},{xy.y}"] = DictSpace(
+            self.dict_memory[f"{xy.x},{xy.y}"] = Mem(
                 context_importance=xy.x,
                 context_relevance=xy.y,
                 attention=attention,
                 score=100.0
             )
 
-        self.dict_memory[f"{xy.x},{xy.y}"].context_importance = xy.x
-        self.dict_memory[f"{xy.x},{xy.y}"].context_relevance = xy.y
-        self.dict_memory[f"{xy.x},{xy.y}"].attention = attention
+        self.current_mem[f"{xy.x},{xy.y}"].context_importance = xy.x
+        self.current_mem[f"{xy.x},{xy.y}"].context_relevance = xy.y
+        self.current_mem[f"{xy.x},{xy.y}"].attention = attention
         self.attention_count += 1
 
         return
