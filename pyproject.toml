@@ -3,7 +3,7 @@ requires = ["hatchling >= 1.26"]
 build-backend = "hatchling.build"
 
 [project]
-name = "MemoryGate"
+name = "AetherMem"
 version = "1.0.0"
 requires-python = ">= 3.10"
 dependencies = [
@@ -30,4 +30,4 @@ classifiers = [
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["MemoryGate"]
+packages = ["AetherMem"]
