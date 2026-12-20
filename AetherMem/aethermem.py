@@ -95,7 +95,7 @@ SCHEMA = {
 
 # -----------------------------------------------------------------------------------------------------------------------------
 
-def compute_attention(current_mem: dict[ str[tuple[float, float] | float], Mem], coordinates: Coordinates) -> Coordinates:
+def compute_attention(current_mem: dict[str, Mem], coordinates: Coordinates) -> Coordinates:
 
     anchor = list(current_mem.values())[0]
 
@@ -157,7 +157,7 @@ def decay_compute(self, current_attention_decay: float, last_timestamp: float, d
 
 class Gate:
 
-    current_mem: dict[ str[tuple[float, float] | float], Mem] = field(default_factory=dict)
+    current_mem: dict[str, Mem] = field(default_factory=dict)
     attention_count: int
     time: float
 
@@ -169,7 +169,7 @@ class Gate:
         self.attention_count = 0
         self.time = 0.0
 
-    def attach(self, deep_memory: bool = False) -> None | Literal[False] | dict[str[tuple[float, float]], Mem]:
+    def attach(self, deep_memory: bool = False) -> None | Literal[False] | dict[str, Mem]:
 
         self.time: float = time.time()
 
@@ -255,7 +255,7 @@ class Gate:
             print(f"{xy} is not a Coordinate object.")
             return False
 
-        anchor: dict[str[tuple[float, float]], Mem] = None
+        anchor: dict[str, Mem] = None
 
         try:
             anchor = list(self.current_mem.items())[0]
