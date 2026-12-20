@@ -257,10 +257,8 @@ class Gate:
 
         try:
             anchor = list(self.current_mem.items())[0]
-        except Exception as e:
-            print(e)
-
-        if (anchor == None):
+        except:
+            print("No memory anchor, new memory initialized.")
             self.current_mem[f"{xy.x},{xy.y}"] = Mem(
                 context_importance=xy.x,
                 context_relevance=xy.y,
