@@ -133,7 +133,7 @@ def compute_attention(current_mem: dict[str, Mem], coordinates: Coordinates) -> 
             y=coordinates.y - anchor[1].context_relevance - difference
         )
 
-def decay_compute(self, current_attention_decay: float, last_timestamp: float, decay_rate: int) -> Literal[False] | float:
+def decay_compute(current_attention_score: float, last_timestamp: float, decay_rate: int) -> Literal[False] | float:
         """
         Applies exponential decay to the working memory based on elapsed time.
         """
@@ -147,7 +147,7 @@ def decay_compute(self, current_attention_decay: float, last_timestamp: float, d
         elif (time_delta_seconds > current_time): 
             decay_factor = np.exp(-decay_rate * time_delta_seconds)
 
-        decayed_current_attention = current_attention_decay * decay_factor
+        decayed_current_attention = current_attention_score * decay_factor
         
         return decayed_current_attention
 
@@ -158,14 +158,16 @@ class Gate:
     current_mem: dict[str, Mem]
     attention_count: int
     time: float
+    decay_rate: float
 
-    __slots__ = ['current_mem', 'attention_count', 'time',]
+    __slots__ = ['current_mem', 'attention_count', 'time', 'decay_rate']
      
-    def __init__(self):
+    def __init__(self, decay_rate: float):
         
         self.current_mem = {}
         self.attention_count = 0
         self.time = 0.0
+        self.decay_rate = decay_rate
 
     def attach(self, deep_memory: bool = False) -> None | Literal[False] | dict[str, Mem] | tuple[str, Mem]:
 
@@ -270,7 +272,7 @@ class Gate:
         if (anchor[1].score > 40):
             decay = True
 
-        current_attention_decay: float | None = decay_compute(anchor['score'], self.time, anchor['']) if decay else None
+        current_attention_decay: float | None = decay_compute(anchor[1].score, self.time, self.decay_rate) if decay else None
 
         if (not isinstance(current_attention_decay, float)):
             self.current_mem(attention, xy)
