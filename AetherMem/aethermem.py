@@ -3,7 +3,7 @@ import numpy as np
 from typing import Literal, Any
 from contextlib import contextmanager
 from collections.abc import Generator
-from MemoryGate.oai_template import ChatCompletion
+from AetherGate.oai_template import ChatCompletion
 from dataclasses import dataclass, field
 
 @dataclass(slots=True)
@@ -15,7 +15,7 @@ class Coordinates():
 @dataclass(slots=True)
 class Mem():
     """
-    Core data structure of MemoryGate.
+    Core data structure of AetherGate.
 
     Attributes:
         context_importance: x point, dictates how important the focused attention is
@@ -40,8 +40,8 @@ class Mem():
     score: int
 
 """
-The memory gate anchor that uses MemoryGate's core mem dataclass.
-It is the internal short-term memory of the agent
+The aether gate anchor that uses AetherGate's core mem dataclass.
+It is the internal focused memory of the agent
 
 Attributes:
 current_memory_space: A dictionary-based structure for coordinate mapping of mem data.
