@@ -1,8 +1,6 @@
 import time, math, orjson, math
 import numpy as np
 from typing import Literal, Any
-from contextlib import contextmanager
-from collections.abc import Generator
 from AetherMem.oai_template import ChatCompletion
 from dataclasses import dataclass, field
 
@@ -157,7 +155,7 @@ def decay_compute(self, current_attention_decay: float, last_timestamp: float, d
 
 class Gate:
 
-    current_mem: dict[str, Mem] = field(default_factory=dict)
+    current_mem: dict[str, Mem]
     attention_count: int
     time: float
 
