@@ -242,7 +242,7 @@ class Gate:
         
         self.push_attention(new_attention["attention"], xy)
 
-    def push_attention(self, attention: str, xy: Coordinates) -> None | bool:
+    def push_attention(self, attention: str, xy: Coordinates) -> None | Literal[False]:
 
         '''
             Pushing to the attention space is what makes the LLM agent remember what to remember on,
@@ -267,6 +267,7 @@ class Gate:
                 focused_attention=attention,
                 score=100
             )
+            return
 
         apply_decay_on_anchor = False
 
