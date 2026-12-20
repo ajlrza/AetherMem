@@ -159,7 +159,7 @@ class Gate:
     attention_count: int
     time: float
 
-    __slots__ = ['attention', 'dict_memory', 'attention_count', 'time',]
+    __slots__ = ['current_mem', 'attention_count', 'time',]
      
     def __init__(self):
         
