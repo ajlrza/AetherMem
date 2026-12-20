@@ -95,7 +95,7 @@ SCHEMA = {
 
 def compute_attention(current_mem: dict[str, Mem], coordinates: Coordinates) -> Coordinates:
 
-    anchor = list(current_mem.values())[0]
+    anchor: dict[str, Mem] = list(current_mem.values())[0]
 
     if (len(current_mem.items()) == 0):
         return coordinates
@@ -105,10 +105,10 @@ def compute_attention(current_mem: dict[str, Mem], coordinates: Coordinates) -> 
     # We compute based on their X - context importance, and Y - context relevance, 
     # so we assume context importance has a relationship with context relevance
     
-    dot = coordinates.x * anchor['context importance'] + coordinates.y * anchor['context relevance']
+    dot = coordinates.x * anchor[1].context_importance + coordinates.y * anchor[1].context_relevance
     
     magnitude_importance = math.sqrt((coordinates.x ** 2) + (coordinates.y ** 2))
-    magnitude_relevance = math.sqrt((anchor['context importance'] ** 2) + (anchor['context relevance'] ** 2))
+    magnitude_relevance = math.sqrt((anchor[1].context_importance ** 2) + (anchor[1].context_relevance ** 2))
     
     similarity = dot / (magnitude_importance * magnitude_relevance)
 
@@ -122,18 +122,18 @@ def compute_attention(current_mem: dict[str, Mem], coordinates: Coordinates) -> 
     elif (attention_equation > 1):
 
         return Coordinates(
-            x=coordinates.x - anchor['context importance'],
-            y=coordinates.y - anchor['context relevance']
+            x=coordinates.x - anchor[1].context_importance,
+            y=coordinates.y - anchor[1].context_relevance
             )
 
     elif (attention_equation < 1):
         
         return Coordinates(
-            x=coordinates.x - anchor['context importance'] - difference,
-            y=coordinates.y - anchor['context relevance'] - difference
+            x=coordinates.x - anchor[1].context_importance - difference,
+            y=coordinates.y - anchor[1].context_relevance - difference
         )
 
-def decay_compute(self, current_attention_decay: float, last_timestamp: float, decay_rate: Literal[5, 15]) -> Literal[False] | float:
+def decay_compute(self, current_attention_decay: float, last_timestamp: float, decay_rate: int) -> Literal[False] | float:
         """
         Applies exponential decay to the working memory based on elapsed time.
         """
@@ -167,7 +167,7 @@ class Gate:
         self.attention_count = 0
         self.time = 0.0
 
-    def attach(self, deep_memory: bool = False) -> None | Literal[False] | dict[str, Mem]:
+    def attach(self, deep_memory: bool = False) -> None | Literal[False] | dict[str, Mem] | tuple[str, Mem]:
 
         self.time: float = time.time()
 
@@ -253,7 +253,7 @@ class Gate:
             print(f"{xy} is not a Coordinate object.")
             return False
 
-        anchor: dict[str, Mem] = None
+        anchor: tuple[str, Mem] = None
 
         try:
             anchor = list(self.current_mem.items())[0]
@@ -267,9 +267,7 @@ class Gate:
             )
             return
 
-        apply_decay_on_anchor = False
-
-        if (anchor["score"] > 40):
+        if (anchor[1].score > 40):
             decay = True
 
         current_attention_decay: float | None = decay_compute(anchor['score'], self.time, anchor['']) if decay else None
@@ -280,7 +278,7 @@ class Gate:
 
         if (f"{xy.x},{xy.y}" not in self.current_mem.keys()):
 
-            self.dict_memory[f"{xy.x},{xy.y}"] = Mem(
+            self.current_mem[f"{xy.x},{xy.y}"] = Mem(
                 context_importance=xy.x,
                 context_relevance=xy.y,
                 attention=attention,
