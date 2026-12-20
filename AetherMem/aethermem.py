@@ -3,14 +3,13 @@ import numpy as np
 from typing import Literal, Any
 from contextlib import contextmanager
 from collections.abc import Generator
-from AetherGate.oai_template import ChatCompletion
+from AetherMem.oai_template import ChatCompletion
 from dataclasses import dataclass, field
 
 @dataclass(slots=True)
 class Coordinates():
     x: int
     y: int
-
 
 @dataclass(slots=True)
 class Mem():
