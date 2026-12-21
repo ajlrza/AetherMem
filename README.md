@@ -27,6 +27,44 @@ pip install git+https://github.com/ajlrza/AetherMem.git
 pip install -r requirements.txt
 ```
 
+# Core Premise of AetherMem
+
+AetherMem uses a concept called "attention anchor", this is for the short-term memory realism.
+It is always the first row for structural purposes and as the center in space.
+This method returns it as well as the decay rate associated per access.
+
+To mimic human attention span, it can only hold at most 4, so we 
+take that concept and apply it to the working memory dict item list.
+The working memory dict is in parallel with the memory space for the
+easier data access, while memory space serves as the geometric truth.
+
+"Attention" is the text inputs from the agent interaction, which comes from you.
+The agent itself stores your text inputs in the memory space, and therefore
+labelling it as attention.
+
+"Anchor" is the last inserted item following a First-in, First-out (FIFO) convention.
+The anchor is then used susceptible to both decaying and context serving for the agent.
+
+# Example Conceptual Flow
+
+```
+m₁ ⟶ [m₁]ᶜ¹
+m₂ ⟶ [m₂, m₁]ᶜ²  Δ(m₁)
+m₃ ⟶ [m₃, m₂]ᶜ³  Δ(m₂)  ✕(m₁)
+```
+Legend:
+<br>
+``mᵢ`` — the i-th incoming memory 
+<br>
+``[mₙ, ..., m₁]``— Mem dataclass or memory
+<br>
+``ᶜⁿ`` — anchor applied on next prompt; via ``attach()`` is the head after event n
+<br>
+``Δ(mᵢ)`` — anchor applied on next prompt; via ``decay_compute() ``
+<br>
+``✕(mᵢ)`` — previous anchor evicted that decayed out
+<br>
+
 # AetherMem Example Usage
 
 > Assuming an openAI chat template
@@ -126,42 +164,6 @@ None
 
 ```
 
-> [!NOTE]
-> **AetherMem Usage:** AetherMem offers the Gate class and can be used wherever, as long as ```.attach()``` is called and added within the agent's and are not coming from the user itself. Meaning, ```.attach()``` must be glued onto the LLM layer of your software, rather than onto the user's since this could cause an intention mismatch for AetherMem use-case.
-
-# Core Premise of AetherMem
-
-AetherMem uses a concept called "attention anchor", this is for the short-term memory realism.
-It is always the first row for structural purposes and as the center in space.
-This method returns it as well as the decay rate associated per access.
-
-To mimic human attention span, it can only hold at most 4, so we 
-take that concept and apply it to the working memory dict item list.
-The working memory dict is in parallel with the memory space for the
-easier data access, while memory space serves as the geometric truth.
-
-"Attention" is the text inputs from the agent interaction, which comes from you.
-The agent itself stores your text inputs in the memory space, and therefore
-labelling it as attention.
-
-"Anchor" is the last inserted item following a First-in, First-out (FIFO) convention.
-The anchor is then used susceptible to both decaying and context serving for the agent.
-
-# Example Conceptual Flow
-
-```
-m₁ ⟶ [m₁]ᶜ¹
-m₂ ⟶ [m₂, m₁]ᶜ²  Δ(m₁)
-m₃ ⟶ [m₃, m₂]ᶜ³  Δ(m₂)  ✕(m₁)
-```
-Legend:
-``mᵢ`` — the i-th incoming memory 
-``[mₙ, ..., m₁]``— Mem dataclass or memory
-``ᶜⁿ`` — anchor applied on next prompt; via attach() is the head after event n
-``Δ(mᵢ)`` — anchor applied on next prompt; via decay_compute() 
-``✕(mᵢ)`` — previous anchor evicted that decayed out
-
-
 # Example Stored Working Memory - JSON
 
 ```json
@@ -178,3 +180,6 @@ Legend:
     "attention": "Roleplay in a cafe"
   }
 ```
+
+> [!NOTE]
+> **AetherMem Usage:** AetherMem offers the Gate class and can be used wherever, as long as ```.attach()``` is called and added within the agent's and are not coming from the user itself. Meaning, ```.attach()``` must be glued onto the LLM layer of your software or agent, rather than onto the user's since this could cause an intention mismatch for AetherMem use-case.
