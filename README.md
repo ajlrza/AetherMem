@@ -156,10 +156,15 @@ m₃ ⟶ [m₃, m₂]ᶜ³  Δ(m₂)  ✕(m₁)
 ```
 Legend:
 ``mᵢ`` — the i-th incoming memory 
+<br>
 ``[mₙ, ..., m₁]``— Mem dataclass or memory
-``ᶜⁿ`` — anchor applied on next prompt; via attach() is the head after event n
-``Δ(mᵢ)`` — anchor applied on next prompt; via decay_compute() 
+<br>
+``ᶜⁿ`` — anchor applied on next prompt; via ``attach()`` is the head after event n
+<br>
+``Δ(mᵢ)`` — anchor applied on next prompt; via ``decay_compute() ``
+<br>
 ``✕(mᵢ)`` — previous anchor evicted that decayed out
+<br>
 
 
 # Example Stored Working Memory - JSON
