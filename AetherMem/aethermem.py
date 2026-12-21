@@ -325,21 +325,21 @@ class Gate:
                 # The list of mems will be decayed the same, as they're under the same context importance and relevance.
                 # Such that, their value lies within compounding the focused attention, rather than variability of scores.
 
-                if (isinstance(current_attention, list[Mem])):
+                if (isinstance(current_attention, list)):
 
                     for mem in current_attention:
                         decay_anchor: bool = anchor[1].score > mem.score
                         mem.score = decay_compute(mem.score, self.time, self.decay_rate) if decay_anchor else mem.score
                         self.current_mem[anchor[0]].append(mem)
 
-                elif (isinstance(anchor[1], list[Mem])):
+                elif (isinstance(anchor[1], list)):
 
                     for mem in anchor[1]:
                         decay_anchor: bool = current_attention.score > mem.score
                         mem.score = decay_compute(mem.score, self.time, self.decay_rate) if decay_anchor else mem.score
                         self.current_mem[anchor[0]].append(mem)
 
-                elif (isinstance(current_attention, list[Mem]) and isinstance(anchor[1], list[Mem])):
+                elif (isinstance(current_attention, list) and isinstance(anchor[1], list)):
 
                     # If both list have un-even mems listed
                     mem_diff_n: int = len(current_attention) - len(anchor[1])
@@ -349,7 +349,7 @@ class Gate:
                         for i in range(mem_diff_n + 1):
 
                             decay_anchor: bool = current_attention[i].score > anchor[1][i].score
-                            anchor[1][i].score = decay_compute(anchor[i].score, self.time, self.decay_rate) if decay_anchor else anchor[1][i].score
+                            anchor[1][i].score = decay_compute(anchor[1][i].score, self.time, self.decay_rate) if decay_anchor else anchor[1][i].score
                             self.current_mem[anchor[0]].append(anchor[1][i])
 
                     elif (mem_diff_n != 0):
@@ -357,13 +357,12 @@ class Gate:
                         for i in range(len(anchor[1])):
 
                             decay_anchor: bool = current_attention[i].score > anchor[1][i].score
-                            anchor[1][i].score = decay_compute(anchor[i].score, self.time, self.decay_rate) if decay_anchor else anchor[1][i].score
+                            anchor[1][i].score = decay_compute(anchor[1][i].score, self.time, self.decay_rate) if decay_anchor else anchor[1][i].score
                             self.current_mem[anchor[0]].append(anchor[1][i])
 
                 return
 
-
-            anchor_attention_decay: float | None = decay_compute(anchor[1].score, self.time, self.decay_rate) if decay_anchor else anchor[1][i].score
+            anchor_attention_decay: float | None = decay_compute(anchor[1].score, self.time, self.decay_rate) if decay_anchor else anchor[1].score
             self.current_mem[anchor[0]].score = anchor_attention_decay
 
         return
