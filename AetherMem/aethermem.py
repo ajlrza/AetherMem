@@ -158,10 +158,10 @@ def decay_compute(current_attention_score: float, last_timestamp: float, decay_r
         time_delta_seconds = current_time - last_timestamp
         decay_factor = 0
 
-        if (time_delta_seconds < current_time):
-            print("Elapsed time does not warrant exponential decay yet.") 
+        if (time_delta_seconds <= 0):
+            print("Elapsed time does not warrant exponential decay yet.")
             return False
-        elif (time_delta_seconds > current_time): 
+        elif (time_delta_seconds > 0):
             decay_factor = np.exp(-decay_rate * time_delta_seconds)
 
         decayed_current_attention = current_attention_score * decay_factor
@@ -327,14 +327,17 @@ class Gate:
 
                 if (isinstance(current_attention, list)):
 
-                    for mem in current_attention:
+                    if (not isinstance(self.current_mem[anchor[0]], list)):
+                        self.current_mem[anchor[0]] = [self.current_mem[anchor[0]]]
+
+                    for mem in list(current_attention):
                         decay_anchor: bool = anchor[1].score > mem.score
                         mem.score = decay_compute(mem.score, self.time, self.decay_rate) if decay_anchor else mem.score
                         self.current_mem[anchor[0]].append(mem)
 
                 elif (isinstance(anchor[1], list)):
 
-                    for mem in anchor[1]:
+                    for mem in list(anchor[1]):
                         decay_anchor: bool = current_attention.score > mem.score
                         mem.score = decay_compute(mem.score, self.time, self.decay_rate) if decay_anchor else mem.score
                         self.current_mem[anchor[0]].append(mem)
@@ -361,6 +364,7 @@ class Gate:
                             self.current_mem[anchor[0]].append(anchor[1][i])
 
                 return
+
 
             anchor_attention_decay: float | None = decay_compute(anchor[1].score, self.time, self.decay_rate) if decay_anchor else anchor[1].score
             self.current_mem[anchor[0]].score = anchor_attention_decay
