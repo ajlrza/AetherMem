@@ -312,7 +312,6 @@ class Gate:
             self.current_mem[f"{xy.x},{xy.y}"] = merged
 
             self.attention_count += 1
-            return
 
         # If anchor exists, check current score and decay
         if (anchor and len(self.current_mem) > 1):
