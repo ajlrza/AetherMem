@@ -22,7 +22,7 @@ class Mem():
 
     Examples:
 
-        >>> DictSpace(
+        >>> Mem(
         ...      context_importance=1,
         ...      context_relevance=2,
         ...      focused_attention="Test",
@@ -46,14 +46,31 @@ current_memory_space: A dictionary-based structure for coordinate mapping of mem
 Examples:
 
 >>> {
-...    "1,2": DictSpace(
-...       context_importance=1,
-...       context_relevance=2,
-...       attention="Test",
-...       score=100,
-...    )
-... }
-
+...     "1,2": [
+...         Mem(
+...             context_importance=1,
+...             context_relevance=2,
+...             focused_attention="Test",
+...             score=100,
+...         ),
+...     ],
+... },
+... {
+...     "1,2": [
+...         Mem(
+...             context_importance=1,
+...             context_relevance=2,
+...             focused_attention="Test",
+...             score=100,
+...         ),
+...         Mem(
+...             context_importance=1,
+...             context_relevance=2,
+...             focused_attention="Test Again",
+...             score=100,
+...         ),
+...     ],
+... },
 
 """
 
@@ -155,7 +172,7 @@ def decay_compute(current_attention_score: float, last_timestamp: float, decay_r
 
 class Gate:
 
-    current_mem: dict[str, Mem]
+    current_mem: dict[str, Mem | list[Mem]]
     attention_count: int
     time: float
     decay_rate: float
@@ -259,7 +276,7 @@ class Gate:
         decay_anchor: bool = False
 
         try:
-            anchor = list(self.current_mem.items())[0]
+            anchor = list(self.current_mem.items())[-1]
         except:
             print("No memory anchor, the memory is empty at the moment.")
 
@@ -269,22 +286,47 @@ class Gate:
             self.current_mem[f"{xy.x},{xy.y}"] = Mem(
                 context_importance=xy.x,
                 context_relevance=xy.y,
-                attention=attention,
+                focused_attention=attention,
                 score=100.0
             )
             self.attention_count += 1
-
-            if (anchor):
-                if (self.current_mem[f"{xy.x},{xy.y}"].score > anchor[1].score):
-                    decay_anchor = True
             return
+
+        # An instance if the llm judges it the same as the other,
+        # we will group them instead
+        elif (f"{xy.x},{xy.y}" in self.current_mem.keys()):
+
+            orig_holder = self.current_mem[f"{xy.x},{xy.y}"]
+            merged: list[Mem] = []
+
+            merged.append(orig_holder)
+    
+            new_mem = Mem(
+                context_importance=xy.x,
+                context_relevance=xy.y,
+                focused_attention=attention,
+                score=100.0
+            )
+
+            merged.append(new_mem)
+            self.current_mem[f"{xy.x},{xy.y}"] = merged
+
+            self.attention_count += 1
+            return
+
+        # If anchor exists, check current score and decay
+        if (anchor and len(self.current_mem) > 1):
+
+            # Assume the anchor's mem is not a list of mem
+            try:
+                decay_anchor: bool = self.current_mem[f"{xy.x},{xy.y}"].score > anchor[1].score
+            except:
+                # The list of mems will be decayed the same, as they're under the same context importance and relevance.
+                # Such that, their value lies within compounding the focused attention, rather than variability of scores.
+                for mem in self.current_mem[f"{xy.x},{xy.y}"]:
+                    decay_anchor: bool = self.current_mem[f"{xy.x},{xy.y}"].score > anchor[1].score
 
         anchor_attention_decay: float | None = decay_compute(anchor[1].score, self.time, self.decay_rate) if decay_anchor else None
         self.current_mem[anchor[0]].score = anchor_attention_decay
 
-        self.current_mem[f"{xy.x},{xy.y}"].context_importance = xy.x
-        self.current_mem[f"{xy.x},{xy.y}"].context_relevance = xy.y
-        self.current_mem[f"{xy.x},{xy.y}"].focused_attention = attention
-
-        self.attention_count += 1
         return
