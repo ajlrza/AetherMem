@@ -155,6 +155,7 @@ m₂ ⟶ [m₂, m₁]ᶜ²  Δ(m₁)
 m₃ ⟶ [m₃, m₂]ᶜ³  Δ(m₂)  ✕(m₁)
 ```
 Legend:
+<br>
 ``mᵢ`` — the i-th incoming memory 
 <br>
 ``[mₙ, ..., m₁]``— Mem dataclass or memory
