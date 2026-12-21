@@ -224,7 +224,6 @@ class Gate:
             print(f"Invalid coordinate: {e}")
             return False
 
-
         if (("e" in str(x) or "E" in str(x)) or ("e" in str(x) or "E" in str(x))):
 
             exp_val = x if ("e" in str(x) or "E" in str(x)) else y
@@ -255,29 +254,16 @@ class Gate:
             print(f"{xy} is not a Coordinate object.")
             return False
 
+        # Per attention push to memory, check the current attention anchor and it's score to decay.
         anchor: tuple[str, Mem] = None
+        decay_anchor: bool = False
 
         try:
             anchor = list(self.current_mem.items())[0]
         except:
-            print("No memory anchor, new memory initialized.")
-            self.current_mem[f"{xy.x},{xy.y}"] = Mem(
-                context_importance=xy.x,
-                context_relevance=xy.y,
-                focused_attention=attention,
-                score=100
-            )
-            return
+            print("No memory anchor, the memory is empty at the moment.")
 
-        if (anchor[1].score > 40):
-            decay = True
-
-        current_attention_decay: float | None = decay_compute(anchor[1].score, self.time, self.decay_rate) if decay else None
-
-        if (not isinstance(current_attention_decay, float)):
-            self.current_mem(attention, xy)
-            return
-
+        # Fresh memory, not yet decayable so return early.
         if (f"{xy.x},{xy.y}" not in self.current_mem.keys()):
 
             self.current_mem[f"{xy.x},{xy.y}"] = Mem(
@@ -286,10 +272,19 @@ class Gate:
                 attention=attention,
                 score=100.0
             )
+            self.attention_count += 1
+
+            if (anchor):
+                if (self.current_mem[f"{xy.x},{xy.y}"].score > anchor[1].score):
+                    decay_anchor = True
+            return
+
+        anchor_attention_decay: float | None = decay_compute(anchor[1].score, self.time, self.decay_rate) if decay_anchor else None
+        self.current_mem[anchor[0]].score = anchor_attention_decay
 
         self.current_mem[f"{xy.x},{xy.y}"].context_importance = xy.x
         self.current_mem[f"{xy.x},{xy.y}"].context_relevance = xy.y
         self.current_mem[f"{xy.x},{xy.y}"].focused_attention = attention
-        self.attention_count += 1
 
+        self.attention_count += 1
         return
