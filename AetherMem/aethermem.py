@@ -186,7 +186,7 @@ class Gate:
         self.time = 0.0
         self.decay_rate = decay_rate
 
-    def attach(self, deep_memory: bool = False) -> None | Literal[False] | dict[str, Mem] | tuple[str, Mem]:
+    def attach(self, deep_memory: bool = False) -> None | dict[str, Mem | list[Mem]] | tuple[str, Mem | list[Mem]]:
 
         self.time: float = time.time()
 
@@ -258,7 +258,7 @@ class Gate:
         if (new_attention["attention"] == False):
             return
         
-        self.push_attention(new_attention["attention"], xy)
+        self.push_attention(new_attention["output"], xy)
 
     def push_attention(self, attention: str, xy: Coordinates) -> None | Literal[False]:
 
@@ -323,10 +323,12 @@ class Gate:
             except:
                 # The list of mems will be decayed the same, as they're under the same context importance and relevance.
                 # Such that, their value lies within compounding the focused attention, rather than variability of scores.
-                for mem in self.current_mem[f"{xy.x},{xy.y}"]:
-                    decay_anchor: bool = self.current_mem[f"{xy.x},{xy.y}"].score > anchor[1].score
+                for mem in anchor[1]:
+                    decay_anchor: bool = self.current_mem[f"{xy.x},{xy.y}"].score > mem.score
+                    mem.score = decay_compute(mem.score, self.time, self.decay_rate)
+                    self.current_mem[anchor[0]].append(mem)
 
-        anchor_attention_decay: float | None = decay_compute(anchor[1].score, self.time, self.decay_rate) if decay_anchor else None
-        self.current_mem[anchor[0]].score = anchor_attention_decay
+            anchor_attention_decay: float | None = decay_compute(anchor[1].score, self.time, self.decay_rate) if decay_anchor else None
+            self.current_mem[anchor[0]].score = anchor_attention_decay
 
         return
