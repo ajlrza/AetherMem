@@ -144,6 +144,24 @@ easier data access, while memory space serves as the geometric truth.
 The agent itself stores your text inputs in the memory space, and therefore
 labelling it as attention.
 
+"Anchor" is the last inserted item following a First-in, First-out (FIFO) convention.
+The anchor is then used susceptible to both decaying and context serving for the agent.
+
+# Example Conceptual Flow
+
+```
+m₁ ⟶ [m₁]ᶜ¹
+m₂ ⟶ [m₂, m₁]ᶜ²  Δ(m₁)
+m₃ ⟶ [m₃, m₂]ᶜ³  Δ(m₂)  ✕(m₁)
+```
+Legend:
+``mᵢ`` — the i-th incoming memory 
+``[mₙ, ..., m₁]``— Mem dataclass or memory
+``ᶜⁿ`` — anchor applied on next prompt; via attach() is the head after event n
+``Δ(mᵢ)`` — anchor applied on next prompt; via decay_compute() 
+``✕(mᵢ)`` — previous anchor evicted that decayed out
+
+
 # Example Stored Working Memory - JSON
 
 ```json
