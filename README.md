@@ -1,35 +1,33 @@
-# AetherMem
+# FocusMem
 A lightweight memory layer for agents. AetherMem filters what’s worth keeping from each turn, and a bounded working memory decays old items and builds a focused context for the agent interaction, so prompts don’t grow with the conversation and establish realism with real-life conversation attention & working memory
 
-<img width="1024" height="687" alt="image" src="https://github.com/user-attachments/assets/549408e4-c3cf-4d58-9cfa-42337d1860a4" />
+# FocusMem: Dev Workflow Guide
 
-# AetherMem: Dev Workflow Guide
-
-AetherMem uses a two-way data structure system: a runtime python dict and json storage dict. The python dictionary serves as the interface for runtime, and hot-path operations, whereas the json dict serves as the history, storage, and for cold-path operations. 
+FocusMem uses a two-way data structure system: a runtime python dict and json storage dict. The python dictionary serves as the interface for runtime, and hot-path operations, whereas the json dict serves as the history, storage, and for cold-path operations. 
 
 You must use the ```.attach()``` method from ```Gate``` class to feed the current memory attention anchor to the LLM model of your chatbot.
 The Gate itself houses the "focused memory" and feeds this onto the focused context of the agent.
 
 ## Prerequisites
 
-Before using AetherMem, ensure your environment meets the following requirements at [requirements.txt](https://github.com/ajlrza/AetherMem/pyproject.toml)
+Before using FocusMem, ensure your environment meets the following requirements at [requirements.txt](https://github.com/ajlrza/FocusMem/pyproject.toml)
 If prerequisites are not yet installed or are outdated, follow the steps below
 
 ## Installation
 
-You can install the `AetherMem` package directly from the Git repository using pip.
+You can install the `FocusMem` package directly from the Git repository using pip.
 
 ```bash
-pip install git+https://github.com/ajlrza/AetherMem.git
+pip install git+https://github.com/ajlrza/FocusMem.git
 ```
 
 ```bash
 pip install -r requirements.txt
 ```
 
-# Core Premise of AetherMem
+# Core Premise of FocusMem
 
-AetherMem uses a concept called "attention anchor", this is for the short-term memory realism.
+FocusMem uses a concept called "attention anchor", this is for the short-term memory realism.
 It is always the first row for structural purposes and as the center in space.
 This method returns it as well as the decay rate associated per access.
 
@@ -65,13 +63,13 @@ Legend:
 ``✕(mᵢ)`` — previous anchor evicted that decayed out
 <br>
 
-# AetherMem Example Usage
+# FocusMem Example Usage
 
 > Assuming an openAI chat template
 
 ```python
 
-from AetherMem import mem
+from FocusMem import mem
 
 mem_gate = mem.Gate()
 
@@ -182,4 +180,4 @@ None
 ```
 
 > [!NOTE]
-> **AetherMem Usage:** AetherMem offers the Gate class and can be used wherever, as long as ```.attach()``` is called and added within the agent's and are not coming from the user itself. Meaning, ```.attach()``` must be glued onto the LLM layer of your software or agent, rather than onto the user's since this could cause an intention mismatch for AetherMem use-case.
+> **FocusMem Usage:** FocusMem offers the Gate class and can be used wherever, as long as ```.attach()``` is called and added within the agent's and are not coming from the user itself. Meaning, ```.attach()``` must be glued onto the LLM layer of your software or agent, rather than onto the user's since this could cause an intention mismatch for AetherMem use-case.
