@@ -110,9 +110,17 @@ SCHEMA = {
 
 # -----------------------------------------------------------------------------------------------------------------------------
 
-def compute_attention(current_mem: dict[str, Mem], coordinates: Coordinates) -> Coordinates:
+def _unified_anchor(param: Literal["context_importance", "context_relevance"], current_anchor: list | tuple[str, Mem | list[Mem]]):
 
-    anchor: dict[str, Mem] = list(current_mem.values())[0]
+    if isinstance(current_anchor, list):
+        if isinstance(current_anchor, Mem):
+            return current_anchor[param]
+        elif isinstance(current_anchor, list):
+            pass
+
+
+
+def compute_attention(anchor: Mem | list[Mem], current_mem: dict[str, Mem], coordinates: Coordinates) -> Coordinates:
 
     if (len(current_mem.items()) == 0):
         return coordinates
@@ -122,16 +130,27 @@ def compute_attention(current_mem: dict[str, Mem], coordinates: Coordinates) -> 
     # We compute based on their X - context importance, and Y - context relevance, 
     # so we assume context importance has a relationship with context relevance
     
-    dot = coordinates.x * anchor[1].context_importance + coordinates.y * anchor[1].context_relevance
+    dot = coordinates.x * (
+            _unified_anchor('context_importance', anchor)
+        ) + coordinates.y * (
+            _unified_anchor('context_relevance', anchor)
+        )
     
     magnitude_importance = math.sqrt((coordinates.x ** 2) + (coordinates.y ** 2))
-    magnitude_relevance = math.sqrt((anchor[1].context_importance ** 2) + (anchor[1].context_relevance ** 2))
+    magnitude_relevance = math.sqrt(
+        (
+            _unified_anchor('context_importance', anchor)
+        ) + 
+        (
+            _unified_anchor('context_relevance', anchor)
+        )
+    )
     
     similarity = dot / (magnitude_importance * magnitude_relevance)
 
     # REPLACE WITH DEEP LEARNING INSPIRED MATH, kind of like it's like some sort of external-application of pre and post training math
 
-    difference = ((coordinates.x - anchor['context importance'])) + ((coordinates.y - anchor['context relevance']))
+    difference = ((coordinates.x - _unified_anchor('context_importance', anchor))) + ((coordinates.y - _unified_anchor('context_relevance', anchor)))
     attention_equation = similarity * difference
 
     if (attention_equation == 0 or attention_equation == 1 or np.isnan(attention_equation)):
