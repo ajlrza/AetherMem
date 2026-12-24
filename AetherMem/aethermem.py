@@ -129,6 +129,9 @@ def compute_attention(current_mem: dict[str, Mem], coordinates: Coordinates) -> 
     
     similarity = dot / (magnitude_importance * magnitude_relevance)
 
+
+    # REPLACE WITH DEEP LEARNING INSPIRED MATH, kind of like it's like some sort of external-application of pre and post training math
+
     difference = ((coordinates.x - anchor['context importance'])) + ((coordinates.y - anchor['context relevance']))
     attention_equation = similarity * difference
 
@@ -318,33 +321,32 @@ class Gate:
         # If anchor exists, check current score and decay
         if (anchor and len(self.current_mem) > 1):
 
-            # Assume the anchor's mem or the current mem is not a list of mem
+            # Assume both the anchor mem and current_mem are not list by wrapping around try-except
             try:
                 decay_anchor: bool = current_attention.score > anchor[1].score
             except:
                 # The list of mems will be decayed the same, as they're under the same context importance and relevance.
                 # Such that, their value lies within compounding the focused attention, rather than variability of scores.
+                if (isinstance(current_attention, list) and isinstance(anchor[1], Mem)):
 
-                if (isinstance(current_attention, list)):
+                    for mem in current_attention:
 
-                    if (not isinstance(self.current_mem[anchor[0]], list)):
-                        self.current_mem[anchor[0]] = [self.current_mem[anchor[0]]]
-
-                    for mem in list(current_attention):
                         decay_anchor: bool = anchor[1].score > mem.score
                         mem.score = decay_compute(mem.score, self.time, self.decay_rate) if decay_anchor else mem.score
                         self.current_mem[anchor[0]].append(mem)
 
-                elif (isinstance(anchor[1], list)):
+                elif (isinstance(anchor[1], list) and isinstance(current_attention, Mem)):
 
-                    for mem in list(anchor[1]):
+                    for mem in anchor[1]:
+
                         decay_anchor: bool = current_attention.score > mem.score
                         mem.score = decay_compute(mem.score, self.time, self.decay_rate) if decay_anchor else mem.score
                         self.current_mem[anchor[0]].append(mem)
 
+                # If both anchor mem and current_mem are lists, branch by their list of Mem count
                 elif (isinstance(current_attention, list) and isinstance(anchor[1], list)):
 
-                    # If both list have un-even mems listed
+                    # Check for diff in count
                     mem_diff_n: int = len(current_attention) - len(anchor[1])
             
                     if (mem_diff_n == 0):
@@ -364,7 +366,6 @@ class Gate:
                             self.current_mem[anchor[0]].append(anchor[1][i])
 
                 return
-
 
             anchor_attention_decay: float | None = decay_compute(anchor[1].score, self.time, self.decay_rate) if decay_anchor else anchor[1].score
             self.current_mem[anchor[0]].score = anchor_attention_decay
