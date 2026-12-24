@@ -4,8 +4,8 @@ from typing import Literal, Any
 from oai_template import ChatCompletion
 from dataclasses import dataclass, field
 
-@dataclass(slots=True)
-class Coordinates():
+@dataclass(slots=True):
+class Coordinates:
     x: int
     y: int
 
@@ -110,66 +110,26 @@ SCHEMA = {
 
 # -----------------------------------------------------------------------------------------------------------------------------
 
-def _unified_anchor(param: Literal["context_importance", "context_relevance"], current_anchor: list | tuple[str, Mem | list[Mem]]):
+def _unified_anchor(
+    param: Literal["context_importance", "context_relevance"], 
+    current_anchor: Mem | list[Mem] | tuple[str, Mem | list[Mem]], 
+    anchor_iter: int = 0
+    ):
 
     if isinstance(current_anchor, list):
-        if isinstance(current_anchor, Mem):
-            return current_anchor[param]
-        elif isinstance(current_anchor, list):
-            pass
+        return current_anchor[-1][param]
 
+    elif isinstance(current_anchor, tuple):
 
+        if isinstance(current_anchor[1], Mem):
+            return current_anchor[1][param]
 
-def compute_attention(anchor: Mem | list[Mem], current_mem: dict[str, Mem], coordinates: Coordinates) -> Coordinates:
-
-    if (len(current_mem.items()) == 0):
-        return coordinates
-    elif (coordinates.x == coordinates.y):
-        return coordinates
-
-    # We compute based on their X - context importance, and Y - context relevance, 
-    # so we assume context importance has a relationship with context relevance
+        elif isinstance(current_anchor[1], list):
+            return current_anchor[1][anchor_iter]
     
-    dot = coordinates.x * (
-            _unified_anchor('context_importance', anchor)
-        ) + coordinates.y * (
-            _unified_anchor('context_relevance', anchor)
-        )
-    
-    magnitude_importance = math.sqrt((coordinates.x ** 2) + (coordinates.y ** 2))
-    magnitude_relevance = math.sqrt(
-        (
-            _unified_anchor('context_importance', anchor)
-        ) + 
-        (
-            _unified_anchor('context_relevance', anchor)
-        )
-    )
-    
-    similarity = dot / (magnitude_importance * magnitude_relevance)
+    elif isinstance(current_anchor, Mem):
+        return current_anchor[param]
 
-    # REPLACE WITH DEEP LEARNING INSPIRED MATH, kind of like it's like some sort of external-application of pre and post training math
-
-    difference = ((coordinates.x - _unified_anchor('context_importance', anchor))) + ((coordinates.y - _unified_anchor('context_relevance', anchor)))
-    attention_equation = similarity * difference
-
-    if (attention_equation == 0 or attention_equation == 1 or np.isnan(attention_equation)):
-        
-        return coordinates
-
-    elif (attention_equation > 1):
-
-        return Coordinates(
-            x=coordinates.x - anchor[1].context_importance,
-            y=coordinates.y - anchor[1].context_relevance
-            )
-
-    elif (attention_equation < 1):
-        
-        return Coordinates(
-            x=coordinates.x - anchor[1].context_importance - difference,
-            y=coordinates.y - anchor[1].context_relevance - difference
-        )
 
 def decay_compute(current_attention_score: float, last_timestamp: float, decay_rate: int) -> Literal[False] | float:
         """
@@ -342,6 +302,8 @@ class Gate:
             # Assume both the anchor mem and current_mem are not list by wrapping around try-except
             try:
                 decay_anchor: bool = current_attention.score > anchor[1].score
+                anchor[1].score = decay_compute(anchor[1].score, self.time, self.decay_rate) if decay_anchor else mem.score
+                self.current_mem[anchor[0]].append(mem)
             except:
                 # The list of mems will be decayed the same, as they're under the same context importance and relevance.
                 # Such that, their value lies within compounding the focused attention, rather than variability of scores.
