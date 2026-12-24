@@ -1,7 +1,7 @@
 import time, math, orjson, math
 import numpy as np
 from typing import Literal, Any
-from AetherMem.oai_template import ChatCompletion
+from oai_template import ChatCompletion
 from dataclasses import dataclass, field
 
 @dataclass(slots=True)
@@ -12,7 +12,7 @@ class Coordinates():
 @dataclass(slots=True)
 class Mem():
     """
-    Core data structure of AetherGate.
+    Core data structure of FocusMem.
 
     Attributes:
         context_importance: x point, dictates how important the focused attention is
@@ -37,7 +37,7 @@ class Mem():
     score: int
 
 """
-The aether gate anchor that uses AetherGate's core mem dataclass.
+The gate anchor that uses FocusMem's core mem dataclass.
 It is the internal focused memory of the agent
 
 Attributes:
