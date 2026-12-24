@@ -129,7 +129,6 @@ def compute_attention(current_mem: dict[str, Mem], coordinates: Coordinates) -> 
     
     similarity = dot / (magnitude_importance * magnitude_relevance)
 
-
     # REPLACE WITH DEEP LEARNING INSPIRED MATH, kind of like it's like some sort of external-application of pre and post training math
 
     difference = ((coordinates.x - anchor['context importance'])) + ((coordinates.y - anchor['context relevance']))

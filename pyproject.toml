@@ -3,7 +3,7 @@ requires = ["hatchling >= 1.26"]
 build-backend = "hatchling.build"
 
 [project]
-name = "AetherMem"
+name = "FocusMem"
 version = "1.0.0"
 requires-python = ">= 3.10"
 dependencies = [
@@ -15,7 +15,8 @@ authors = [
 maintainers = [
   {name = "Anjelo Laroza", email = "larozaanjelo@gmail.com"}
 ]
-description = "A lightweight memory layer for roleplay chat agents for realism."
+
+description = "A lightweight memory of focused context for agents."
 readme = "README.md"
 license = { text = "MIT" }
 classifiers = [
@@ -30,4 +31,4 @@ classifiers = [
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["AetherMem"]
+packages = ["FocusMem"]

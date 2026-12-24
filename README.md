@@ -25,23 +25,28 @@ pip install git+https://github.com/ajlrza/FocusMem.git
 pip install -r requirements.txt
 ```
 
-# Core Premise of FocusMem
+# FocusMem's Conceptual Framework
 
-FocusMem uses a concept called "attention anchor", this is for the short-term memory realism.
-It is always the first row for structural purposes and as the center in space.
-This method returns it as well as the decay rate associated per access.
+FocusMem uses a concept called "attention anchor" as semantic signal to the agent,
+which is the last inserted item in the stored focus memory, following a First-in, First-out (FIFO) convention 
+and decays over time. 
 
-To mimic human attention span, it can only hold at most 4, so we 
-take that concept and apply it to the working memory dict item list.
-The working memory dict is in parallel with the memory space for the
-easier data access, while memory space serves as the geometric truth.
-
-"Attention" is the text inputs from the agent interaction, which comes from you.
-The agent itself stores your text inputs in the memory space, and therefore
+```focused_ttention``` is the text inputs from the agent interaction, which comes from you.
+The agent itself stores your text inputs in the Mem class, and therefore
 labelling it as attention.
 
-"Anchor" is the last inserted item following a First-in, First-out (FIFO) convention.
-The anchor is then used susceptible to both decaying and context serving for the agent.
+<br>
+1. stored Mem that reaches the threshold for decaying: less than the baseline mean of context
+importance and context relevance and must not have a score of 1OO. 
+<br>
+2. stored Mem that does not reach the threshold for decaying: not less than the baseline mean of context
+importance and context relevance and must not have a score of 1OO.
+
+Reaching the decay threshold results in a doubled decay rate, which speeds up its eviction
+and is considered conceptually as "forgotten"
+
+As the stored memory grows, difference in baseline mean of context importance and context relevance would vary,
+and therefore updating the baseline mean for each.
 
 # Example Conceptual Flow
 
@@ -69,9 +74,9 @@ Legend:
 
 ```python
 
-from FocusMem import mem
+from FocusMem import focusmem
 
-mem_gate = mem.Gate()
+focus_memory = mem.Focus()
 
 def roleplay(rp_msg):
     try:
@@ -85,14 +90,14 @@ def roleplay(rp_msg):
                 },
                 {
                     "role": "system",
-                    "content": mem_gate.attach()
+                    "content": focus_memory.attach()
                 }
                 {
                     "role": "user",
                     "content": rp_msg,
                 },
             ],
-            schema = mem_gate.schema
+            schema = focus_memory.SCHEMA
             temperature=0.7,
             max_tokens=150
         )
@@ -180,4 +185,4 @@ None
 ```
 
 > [!NOTE]
-> **FocusMem Usage:** FocusMem offers the Gate class and can be used wherever, as long as ```.attach()``` is called and added within the agent's and are not coming from the user itself. Meaning, ```.attach()``` must be glued onto the LLM layer of your software or agent, rather than onto the user's since this could cause an intention mismatch for AetherMem use-case.
+> **FocusMem Usage:** FocusMem offers the Focus class and can be used wherever, as long as ```.attach()``` is called and added within the agent's and are not coming from the user itself. Meaning, ```.attach()``` must be glued onto the LLM layer of your software or agent, rather than onto the user's since this could cause an intention mismatch for AetherMem use-case.
