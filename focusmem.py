@@ -4,7 +4,7 @@ from typing import Literal, Any
 from oai_template import ChatCompletion
 from dataclasses import dataclass, field
 
-@dataclass(slots=True):
+@dataclass(slots=True)
 class Coordinates:
     x: int
     y: int
@@ -28,7 +28,6 @@ class Mem():
         ...      focused_attention="Test",
         ...      score=100,
         ...    )
-        ... }
     """
 
     context_importance: int | list[int]
@@ -110,28 +109,8 @@ SCHEMA = {
 
 # -----------------------------------------------------------------------------------------------------------------------------
 
-def _unified_anchor(
-    param: Literal["context_importance", "context_relevance"], 
-    current_anchor: Mem | list[Mem] | tuple[str, Mem | list[Mem]], 
-    anchor_iter: int = 0
-    ):
 
-    if isinstance(current_anchor, list):
-        return current_anchor[-1][param]
-
-    elif isinstance(current_anchor, tuple):
-
-        if isinstance(current_anchor[1], Mem):
-            return current_anchor[1][param]
-
-        elif isinstance(current_anchor[1], list):
-            return current_anchor[1][anchor_iter]
-    
-    elif isinstance(current_anchor, Mem):
-        return current_anchor[param]
-
-
-def decay_compute(current_attention_score: float, last_timestamp: float, decay_rate: int) -> Literal[False] | float:
+def decay_compute(current_attention_score: float, last_timestamp: float, decay_rate: float) -> Literal[False] | float:
         """
         Applies exponential decay to the working memory based on elapsed time.
         """
@@ -148,6 +127,71 @@ def decay_compute(current_attention_score: float, last_timestamp: float, decay_r
         decayed_current_attention = current_attention_score * decay_factor
         
         return decayed_current_attention
+
+def decay(anchor: tuple[str, Mem | list[Mem]], current_mem: dict[str, Mem | list[Mem]], xy: Coordinates, time, rate):
+
+    current_attention: Mem | list[Mem] = current_mem[f"{xy.x},{xy.y}"]
+
+    # If anchor exists, check current score and decay
+    if (anchor and len(current_mem) > 1):
+
+        # Assume both the anchor mem and current_mem are not list by wrapping around try-except
+        try:
+
+            decay_anchor: bool = current_attention.score > anchor[1].score
+            attention = decay_compute(anchor[1].score, time, rate) if decay_anchor else anchor[1].score
+
+            if (attention <= 0):
+                current_mem.pop(anchor[0])
+                
+            current_mem[anchor[0]].score = attention
+            return current_mem
+            
+        except:
+            # The list of mems will be decayed the same, as they're under the same context importance and relevance.
+            # Such that, their value lies within compounding the focused attention, rather than variability of scores.
+
+            if (isinstance(current_attention, list) and isinstance(anchor[1], Mem)):
+
+                for mem in current_attention:
+
+                    decay_anchor: bool = mem.score > anchor[1].score
+                    mem.score = decay_compute(mem.score, time, rate) if decay_anchor else mem.score
+
+                    current_mem[anchor[0]].append(mem)
+
+            elif (isinstance(anchor[1], list) and isinstance(current_attention, Mem)):
+
+                for mem in anchor[1]:
+
+                    decay_anchor: bool = current_attention.score > mem.score
+                    mem.score = decay_compute(mem.score, time, rate) if decay_anchor else mem.score
+                    current_mem[anchor[0]].append(mem)
+
+            # If both anchor mem and current_mem are lists, branch by their list of Mem count
+            elif (isinstance(current_attention, list) and isinstance(anchor[1], list)):
+
+                # Check for diff in count
+                mem_diff_n: int = len(current_attention) - len(anchor[1])
+        
+                if (mem_diff_n == 0):
+
+                    for i in range(mem_diff_n + 1):
+
+                        decay_anchor: bool = current_attention[i].score > anchor[1][i].score
+                        anchor[1][i].score = decay_compute(anchor[1][i].score, time, rate) if decay_anchor else anchor[1][i].score
+                        current_mem[anchor[0]].append(anchor[1][i])
+
+                elif (mem_diff_n != 0):
+
+                    for i in range(len(anchor[1])):
+
+                        decay_anchor: bool = current_attention[i].score > anchor[1][i].score
+                        anchor[1][i].score = decay_compute(anchor[1][i].score, time, rate) if decay_anchor else anchor[1][i].score
+                        current_mem[anchor[0]].append(anchor[1][i])
+
+        anchor_attention_decay: float | None = decay_compute(anchor[1].score, time, rate) if decay_anchor else anchor[1].score
+        current_mem[anchor[0]].score = anchor_attention_decay
 
 # -----------------------------------------------------------------------------------------------------------------------------
 
@@ -241,6 +285,7 @@ class Gate:
         
         self.push_attention(new_attention["output"], xy)
 
+
     def push_attention(self, attention: str, xy: Coordinates) -> None | Literal[False]:
 
         '''
@@ -294,60 +339,6 @@ class Gate:
 
             self.attention_count += 1
 
-        current_attention: Mem | list[Mem] = self.current_mem[f"{xy.x},{xy.y}"]
-
-        # If anchor exists, check current score and decay
-        if (anchor and len(self.current_mem) > 1):
-
-            # Assume both the anchor mem and current_mem are not list by wrapping around try-except
-            try:
-                decay_anchor: bool = current_attention.score > anchor[1].score
-                anchor[1].score = decay_compute(anchor[1].score, self.time, self.decay_rate) if decay_anchor else mem.score
-                self.current_mem[anchor[0]].append(mem)
-            except:
-                # The list of mems will be decayed the same, as they're under the same context importance and relevance.
-                # Such that, their value lies within compounding the focused attention, rather than variability of scores.
-                if (isinstance(current_attention, list) and isinstance(anchor[1], Mem)):
-
-                    for mem in current_attention:
-
-                        decay_anchor: bool = anchor[1].score > mem.score
-                        mem.score = decay_compute(mem.score, self.time, self.decay_rate) if decay_anchor else mem.score
-                        self.current_mem[anchor[0]].append(mem)
-
-                elif (isinstance(anchor[1], list) and isinstance(current_attention, Mem)):
-
-                    for mem in anchor[1]:
-
-                        decay_anchor: bool = current_attention.score > mem.score
-                        mem.score = decay_compute(mem.score, self.time, self.decay_rate) if decay_anchor else mem.score
-                        self.current_mem[anchor[0]].append(mem)
-
-                # If both anchor mem and current_mem are lists, branch by their list of Mem count
-                elif (isinstance(current_attention, list) and isinstance(anchor[1], list)):
-
-                    # Check for diff in count
-                    mem_diff_n: int = len(current_attention) - len(anchor[1])
-            
-                    if (mem_diff_n == 0):
-
-                        for i in range(mem_diff_n + 1):
-
-                            decay_anchor: bool = current_attention[i].score > anchor[1][i].score
-                            anchor[1][i].score = decay_compute(anchor[1][i].score, self.time, self.decay_rate) if decay_anchor else anchor[1][i].score
-                            self.current_mem[anchor[0]].append(anchor[1][i])
-
-                    elif (mem_diff_n != 0):
-
-                        for i in range(len(anchor[1])):
-
-                            decay_anchor: bool = current_attention[i].score > anchor[1][i].score
-                            anchor[1][i].score = decay_compute(anchor[1][i].score, self.time, self.decay_rate) if decay_anchor else anchor[1][i].score
-                            self.current_mem[anchor[0]].append(anchor[1][i])
-
-                return
-
-            anchor_attention_decay: float | None = decay_compute(anchor[1].score, self.time, self.decay_rate) if decay_anchor else anchor[1].score
-            self.current_mem[anchor[0]].score = anchor_attention_decay
+        decayed_scores = decay(anchor, self.current_mem, xy, self.time, self.decay_rate)
 
         return
