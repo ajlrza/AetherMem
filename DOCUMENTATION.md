@@ -2,139 +2,123 @@
 
 The following is the main module from the MemoryGate Package:
 
-- `gate.py`
+- `focusmem.py`
 
 ---
 
-# AttentionSpace
+# Dataclasses
 
-### `AttentionSpace` **gate.py**
-> Manages the underlying working memory dictionary and numpy vector space for conversational memory tracking.
+## `Coordinates` **dataclass (slots)**
+> Simple x/y pair used to address the memory space.
 
-#### Attributes
+| Field | Type | Description |
+| :--- | :--- | :--- |
+| `x` | `int` | Context importance coordinate. |
+| `y` | `int` | Context relevance coordinate. |
+
+---
+
+## `Mem` **dataclass (slots)**
+> Core data structure of FocusMem. In the docs, `Mem` and "CurrentMem" are used synonymously.
 
 | Attribute | Type | Description |
 | :--- | :--- | :--- |
-| `working_memory` | `dict[str, str]` | Maps calculated attention embedding strings to attention content. |
-| `memory_space` | `np.ndarray` | A $1000 \times 128$ numpy array representing the vector space. |
-
-#### Core Methods
-
-* **`compute_attention(attention_embedding: float)`**: Placeholder method intended for calculating vector space metrics using numpy arrays.
-* **`add_memory(attention: str, attention_embedding: float)`**: Stores the attention context into `working_memory` indexed by its float embedding string.
+| `context_importance` | `int \| list[int]` | x point; dictates how important the focused attention is. |
+| `context_relevance` | `int \| list[int]` | y point; dictates how relevant the focused attention is. |
+| `focused_attention` | `str` | The string message held as attention. |
+| `score` | `int` | Relevance score; fresh memories are pushed with `100.0` and decayed over time. |
 
 ---
 
-# Gate
+# Schema Constant
 
-### `Gate` **gate.py**
-> Main controller class managing attention focus, response schemas, and memory state updates for LLM agent interactions.
-
-#### Class Initialization Parameters - NONE
+## `SCHEMA`
+> Module-level JSON schema (OpenAI structured-output style, `strict: True`, name `attention_update`). Requires the model to return `output` (str), `attention` (bool), `x` (number, 0.00–1.00, within 0–50, no scientific notation/NaN/text), and `y` (same constraints). `additionalProperties: False`.
 
 ---
 
-### `attach()`
-> Attaches and returns the current working memory dictionary from the underlying `AttentionSpace` instance.
-
-#### Function Parameters - NONE
-
-#### Return Value
-
-| Type | Description |
-| :--- | :--- |
-| `dict[str, str]` | The active `working_memory` dictionary containing attention context mapped by embedding strings. |
-
----
-
-### `process()`
-> Evaluates the agent's schematic output to determine whether to divert or push attention based on the attention flag and coordinate.
-
-#### Function Parameters
+## `decay_compute()` **module function**
+> Applies exponential decay to an attention score based on elapsed time: `score * exp(-decay_rate * Δt)`.
 
 | Parameter | Type | Required | Description |
 | :--- | :--- | :--- | :--- |
-| `agent_response` | `dict[str, any]` | Yes | Schema dictionary containing `output` (str), `attention` (bool), and `coordinate` (float). |
+| `current_attention_score` | `float` | Yes | Score to decay. |
+| `last_timestamp` | `float` | Yes | Unix timestamp of the last evaluation. |
+| `decay_rate` | `float` | Yes | Decay coefficient. |
 
-#### Return Value
-
-| Type | Description |
-| :--- | :--- |
-| `None` | Evaluates response and triggers `push_attention()` or `divert_attention()`. |
+**Returns:** `float` (decayed score) or `Literal[False]` when elapsed time is ≤ 0 (no decay warranted yet).
 
 ---
 
-### `raw_schema()`
-> Returns the raw schema configuration required by the LLM system prompt to format schematic responses.
-
-#### Function Parameters - NONE
-
-#### Return Value
-
-| Type | Description |
-| :--- | :--- |
-| `dict[str, dict[str, str]]` | Dictionary defining expected schema parameters (`output`, `attention`, `coordinate`). |
-
----
-
-### `push_attention()` **(async)**
-> Appends new attention text to the attention history list and registers it into the `AttentionSpace` memory.
-
-#### Function Parameters
+## `decay()` **module function**
+> Compares the current attention against the anchor `Mem` and applies decay to whichever attention scores higher, handling all four cases: single `Mem` vs single, list vs single, single vs list, and list vs list. Mems sharing a coordinate are decayed together since their value lies in compounding focused attention, not score variability. When list lengths match (diff of 0), it iterates pairwise; otherwise it iterates over the anchor list. Scores that decay to ≤ 0 can cause the anchor key to be popped from memory.
 
 | Parameter | Type | Required | Description |
 | :--- | :--- | :--- | :--- |
-| `attention` | `str` | Yes | The attention context string to store in memory. |
-| `distance` | `float` | Yes | The calculated embedding coordinate/distance. |
+| `anchor` | `tuple[str, Mem \| list[Mem]]` | Yes | The last `(coordinate_key, Mem)` entry in memory. |
+| `current_mem` | `dict[str, Mem \| list[Mem]]` | Yes | The full current memory mapping. |
+| `xy` | `Coordinates` | Yes | Current x/y coordinate. |
+| `time` | `float` | Yes | Last timestamp used for decay. |
+| `rate` | `float` | Yes | Decay rate coefficient. |
 
-#### Return Value
-
-| Type | Description |
-| :--- | :--- |
-| `None` | Updates internal state asynchronously. |
+**Returns:** the updated `current_mem` dict in the non-list try-branch; otherwise updates in place (implicit `None`).
 
 ---
 
-### `divert_attention()`
-> Recalculates attention placement distance using `compute_attention()` and shifts context away from previous focus.
+# `Gate`
+> Main controller class managing the coordinate-keyed attention memory, schema-driven LLM responses, and score decay. Uses `__slots__`.
 
-#### Function Parameters
+#### Class Initialization Parameters
 
 | Parameter | Type | Required | Description |
 | :--- | :--- | :--- | :--- |
-| `attention` | `str` | Yes | The new context text to shift focus toward. |
-| `distance` | `float` | Yes | Base coordinate distance value. |
+| `decay_rate` | `float` | Yes | Coefficient passed to the decay computation. |
 
-#### Return Value
-
-| Type | Description |
-| :--- | :--- |
-| `None` | Updates state via computed distance values. |
+**Instance state:** `current_mem` (empty dict on init), `attention_count` (0 on init), `time` (0.0), `decay_rate`.
 
 ---
 
-### `attention_check()`
-> Applies an exponential decay calculation ($e^{-\text{decay rate} \times \Delta t}$) to a vector state based on elapsed time to pull extreme states back toward neutral (0).
+### `attach(deep_memory: bool = False)`
+> Refreshes the internal timestamp (`self.time`) and returns the current attention anchor for the session, or the whole memory for deep retrieval.
 
-#### Function Parameters
+**Return Value**
+
+| Type | Description |
+| :--- | :--- |
+| `None` | Memory is empty; the gate should skip adding it to the API schema. |
+| `tuple[str, Mem \| list[Mem]]` | First `(key, Mem)` row of `current_mem`, the session's attention anchor (default). |
+| `dict[str, Mem \| list[Mem]]` | The full memory space when `deep_memory=True`. |
+
+---
+
+### `process(agent_response)`
+> Parses the LLM's structured-output `ChatCompletion` (via `orjson`), validates the `x`/`y` coordinates, and pushes attention if the attention flag is true.
+
+- Rejects non-dict payloads (`return False`).
+- Validates coordinates: must be float-castable, not NaN, not infinite (prints the offending value(s) from a truth table and returns `False`).
+- Rejects scientific-notation values (any `"e"`/`"E"` in the coordinate strings, returns `False`).
+- Structures coordinates into `Coordinates`, then returns early if `attention` is `False`; otherwise calls `push_attention()`.
 
 | Parameter | Type | Required | Description |
 | :--- | :--- | :--- | :--- |
-| `saved_state_vector` | `np.ndarray` | Yes | The numpy array representing saved state vectors. |
-| `last_timestamp` | `time.struct_time` | Yes | Timestamp of the last evaluation. |
-| `decay_rate` | `float` | Yes | Coefficient determining the rate of exponential decay. |
+| `agent_response` | `ChatCompletion` | Yes | OpenAI-style completion whose `choices[0].message.content` is JSON matching `SCHEMA`. |
 
-#### Return Value
-
-| Type | Description |
-| :--- | :--- |
-| `typing.Any \| np.ndarray` | Returns the decayed numpy array state, or `False` if decay preconditions fail. |
+**Returns:** `None` on success or when attention is False, `False` on validation failure.
 
 ---
 
-### `access_attention()`
-> Placeholder method for accessing or querying attention states.
+### `push_attention(attention, xy)`
+> Registers a new focused attention into the memory space, keyed by `"{x},{y}"`, and then runs decay against the current anchor.
 
-#### Function Parameters - NONE
+- If the coordinate key is new: stores a single `Mem` with `score=100.0`, increments `attention_count`.
+- If the key already exists: groups the new attention with existing mems at that coordinate into a list.
+- Finally calls module-level `decay()` against the last memory anchor (an empty memory prints a warning and skips decay).
 
-#### Return Value - NONE
+| Parameter | Type | Required | Description |
+| :--- | :--- | :--- | :--- |
+| `attention` | `str` | Yes | The attention context string to remember. |
+| `xy` | `Coordinates` | Yes | Validated coordinate pair. Returns `False` if not a `Coordinates` instance. |
+
+**Returns:** `None` on success, `Literal[False]` on invalid input.
+
+---
