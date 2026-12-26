@@ -150,65 +150,76 @@ def decay(current_mem: dict[str, Mem | list[Mem]], anchor: tuple[str, Mem | list
         except TypeError:
             # The list of mems will be decayed the same, as they're under the same context importance and relevance.
             # Such that, their value lies within compounding the focused attention, rather than variability of scores.
-            
-            decay = 0.0
 
+            decay = 0.0
+            
             if (isinstance(current_attention, list) and isinstance(anchor[1], Mem)):
 
-                for mem in current_attention:
+                for i in range(len(current_attention)):
 
-                    decay_anchor: bool = mem.score > anchor[1].score
-                    decay += decay_compute(anchor[1].score, time, rate) if decay_anchor else anchor[1].score
+                    decay_anchor: bool = current_attention[i].score > anchor[1].score
+                    decay = decay_compute(anchor[1].score, time, rate) if decay_anchor else anchor[1].score
 
                     if (decay <= 0):
-                        current_mem.pop(anchor[0])
-                        break
+                        current_mem.pop(anchor[0][i])
+                        return
+                    elif (decay == anchor[1].score):
+                        continue
 
-                current_mem[anchor[0]].score = decay 
+                    current_mem[anchor[0]].score = decay 
 
             elif (isinstance(anchor[1], list) and isinstance(current_attention, Mem)):
 
-                for mem in anchor[1]:
+                for i in range(len(anchor[1])):
 
-                    decay_anchor: bool = current_attention.score > mem.score
-                    decay += decay_compute(mem.score, time, rate) if decay_anchor else mem.score
+                    decay_anchor: bool = current_attention.score > anchor[1][i].score
+                    decay = decay_compute(anchor[1][i].score, time, rate) if decay_anchor else anchor[1][i].score
 
                     if (decay <= 0):
-                        current_mem.pop(anchor[0])
-                        break
+                        current_mem.pop(anchor[0][i])
+                        return
+                    elif (decay == anchor[1][i].score):
+                        continue
 
-                current_mem[anchor[0]].score = decay
+                    current_mem[anchor[0]][i].score = decay
 
             # If both anchor mem and current_mem are lists, branch by their list of Mem count
             elif (isinstance(current_attention, list) and isinstance(anchor[1], list)):
 
-                decay = 0.0
-                decayed_scores = []
+                anchor_len = len(anchor[1])
+                curr_len = len(current_attention)
 
-                # Check for diff in count
-                mem_diff_n: int = len(current_attention) - len(anchor[1])
-                
-                if (mem_diff_n == 0):
+                lowest_possible = min(anchor_len, curr_len)
+                max_possible = max(anchor_len, curr_len)
 
-                    for i in range(mem_diff_n):
+                equal = anchor_len == curr_len
+                decayed_n = 0
 
-                        decay_anchor: bool = current_attention[i].score > anchor[1][i].score
-                        anchor[1][i].score = decay_compute(anchor[1][i].score, time, rate) if decay_anchor else anchor[1][i].score
-                        
-                        current_mem[anchor[0]].append(anchor[1][i])
+                # If equal, it doesn't matter which length we take for the range count
+                for i in range(lowest_possible if not equal else len(current_attention)):
 
-                    current_mem[anchor[0]].score = decay / len(decayed_scores)
+                    decay_anchor: bool = current_attention[i].score > anchor[1][i].score
+                    score = decay_compute(anchor[1][i].score, time, rate) if decay_anchor else anchor[1][i].score
 
-                elif (mem_diff_n != 0):
+                    current_mem[anchor[0]][i].score = score
+                    decayed_n += 1
 
-                    for i in range(len(anchor[1])):
+                if (not equal):
 
-                        decay_anchor: bool = current_attention[i].score > anchor[1][i].score
-                        anchor[1][i].score = decay_compute(anchor[1][i].score, time, rate) if decay_anchor else anchor[1][i].score
-                        
-                        current_mem[anchor[0]].append(anchor[1][i])
+                    mean_score = sum(anchor_len if max_possible == anchor_len else curr_len) / len(anchor_len if max_possible == anchor_len else curr_len)
 
-                    current_mem[anchor[0]].score = decay / len(decayed_scores)
+                    for i in range(anchor_len[decayed_n:anchor_len] if decayed_n < anchor_len else curr_len[decayed_n:curr_len]):
+
+                        try:
+                            decay_anchor: bool = mean_score > anchor[1][i].score
+                            score = decay_compute(anchor[1][i].score, time, rate) if decay_anchor else anchor[1][i].score
+
+                            current_mem[anchor[0]][i].score = score 
+                        except IndexError:
+                            decay_anchor: bool = mean_score > current_attention[i].score
+                            score = decay_compute(anchor[1][i].score, time, rate) if decay_anchor else anchor[1][i].score
+
+                        current_mem[anchor[0]][i].score = score
 
             return current_mem
 
