@@ -147,32 +147,43 @@ def decay(current_mem: dict[str, Mem | list[Mem]], anchor: tuple[str, Mem | list
             current_mem[anchor[0]].score = attention
             return current_mem
             
-        except:
+        except TypeError:
             # The list of mems will be decayed the same, as they're under the same context importance and relevance.
             # Such that, their value lies within compounding the focused attention, rather than variability of scores.
-
-            avg_decay = None
+            
+            decay = 0.0
 
             if (isinstance(current_attention, list) and isinstance(anchor[1], Mem)):
 
                 for mem in current_attention:
 
                     decay_anchor: bool = mem.score > anchor[1].score
-                    avg_decay += decay_compute(anchor[1].score, time, rate) if decay_anchor else anchor[1].score
+                    decay += decay_compute(anchor[1].score, time, rate) if decay_anchor else anchor[1].score
 
-                current_mem[anchor[0]].score = avg_decay / len(avg_decay)
+                    if (decay <= 0):
+                        current_mem.pop(anchor[0])
+                        break
+
+                current_mem[anchor[0]].score = decay 
 
             elif (isinstance(anchor[1], list) and isinstance(current_attention, Mem)):
 
                 for mem in anchor[1]:
 
                     decay_anchor: bool = current_attention.score > mem.score
-                    avg_decay += decay_compute(mem.score, time, rate) if decay_anchor else mem.score
+                    decay += decay_compute(mem.score, time, rate) if decay_anchor else mem.score
 
-                current_mem[anchor[0]].score = avg_decay / len(avg_decay)
+                    if (decay <= 0):
+                        current_mem.pop(anchor[0])
+                        break
+
+                current_mem[anchor[0]].score = decay
 
             # If both anchor mem and current_mem are lists, branch by their list of Mem count
             elif (isinstance(current_attention, list) and isinstance(anchor[1], list)):
+
+                decay = 0.0
+                decayed_scores = []
 
                 # Check for diff in count
                 mem_diff_n: int = len(current_attention) - len(anchor[1])
@@ -186,6 +197,8 @@ def decay(current_mem: dict[str, Mem | list[Mem]], anchor: tuple[str, Mem | list
                         
                         current_mem[anchor[0]].append(anchor[1][i])
 
+                    current_mem[anchor[0]].score = decay / len(decayed_scores)
+
                 elif (mem_diff_n != 0):
 
                     for i in range(len(anchor[1])):
@@ -195,8 +208,12 @@ def decay(current_mem: dict[str, Mem | list[Mem]], anchor: tuple[str, Mem | list
                         
                         current_mem[anchor[0]].append(anchor[1][i])
 
-                return current_mem
+                    current_mem[anchor[0]].score = decay / len(decayed_scores)
 
+            return current_mem
+
+    else:
+        return current_mem
 # -----------------------------------------------------------------------------------------------------------------------------
 
 class Gate:
